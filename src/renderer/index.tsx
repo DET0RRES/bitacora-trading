@@ -163,7 +163,7 @@ function App() {
             : page === 'calendar' ? <Calendar account={account} journal={journal} settings={state.settings} month={month} setMonth={setMonth}
               openDay={setDay} addTrade={date => setEditor({ date })}
               editTrade={trade => setEditor({ date: trade.date, trade })} refresh={refresh} onSettings={next => void setPreferences(next)} />
-              : page === 'history' ? <TradeHistory account={account} trades={journal.trades} openTrade={trade => setEditor({ date: trade.date, trade })} />
+              : page === 'history' ? <TradeHistory account={account} journal={journal} openTrade={trade => setEditor({ date: trade.date, trade })} />
               : <Statistics account={account} journal={journal} settings={state.settings} month={month} setMonth={setMonth} theme={theme}
                 onSettings={next => void setPreferences(next)} />}
       </main>

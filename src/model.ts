@@ -3,10 +3,10 @@ export type Direction = 'Compra' | 'Venta';
 export const orderTypes = ['Mercado', 'Límite', 'Stop'] as const;
 export type OrderType = typeof orderTypes[number];
 export type Catalog = 'symbol' | 'confidence' | 'session';
-export type OptionalField = Catalog | 'date' | 'time' | 'prices' | 'checks' | 'notes' | 'images' | 'audio';
+export type OptionalField = Catalog | 'date' | 'time' | 'orderType' | 'prices' | 'checks' | 'notes' | 'images' | 'audio';
 
 export const optionalFields: Record<OptionalField, string> = {
-  date: 'Selector de fecha', time: 'Hora de cierre', symbol: 'Símbolo',
+  date: 'Selector de fecha', time: 'Hora de cierre', orderType: 'Tipo de orden', symbol: 'Símbolo',
   confidence: 'Nivel de confianza', session: 'Sesión',
   prices: 'Precios, dirección y R:R', checks: 'Preguntas de ejecución',
   notes: 'Comentarios de la operación', images: 'Imágenes', audio: 'Grabaciones',
@@ -64,7 +64,10 @@ export interface TradeFields {
 export interface Trade extends TradeFields { id: string; attachments: Attachment[] }
 export interface Day { date: string; note: string; override: Outcome | ''; attachments?: Attachment[] }
 export interface Withdrawal { id: string; date: string; amount: string; note: string }
-export interface Journal { trades: Trade[]; days: Day[]; withdrawals: Withdrawal[] }
+export const phases = [1, 2, 3] as const;
+export type Phase = typeof phases[number];
+export interface PhaseCompletion { id: string; date: string; phase: Phase }
+export interface Journal { trades: Trade[]; days: Day[]; withdrawals: Withdrawal[]; phaseCompletions: PhaseCompletion[] }
 export interface ProfileState { profile: Profile; settings: Settings; accounts: Account[]; currentAccountId: string | null }
 
 export const imageTypes: Readonly<Record<string, string>> = {
@@ -73,7 +76,9 @@ export const imageTypes: Readonly<Record<string, string>> = {
   tiff: 'image/tiff', ico: 'image/x-icon',
 };
 
-export const emptyJournal: Journal = { trades: [], days: [], withdrawals: [] };
+export const emptyJournal: Journal = { trades: [], days: [], withdrawals: [], phaseCompletions: [] };
+
+export const phaseLabel = (phase: Phase) => `Fase ${phase} superada`;
 
 export function newTrade(date: string): TradeFields {
   return {
@@ -183,11 +188,12 @@ export function displayDate(date: string, options: Intl.DateTimeFormatOptions) {
 }
 
 export function dailyTotals(journal: Journal) {
-  const totals = new Map<string, { pnl: bigint; count: number; withdrawn: bigint }>();
+  type DailyTotal = { pnl: bigint; count: number; withdrawn: bigint; phases: PhaseCompletion[] };
+  const totals = new Map<string, DailyTotal>();
   const getDay = (date: string) => {
     const existing = totals.get(date);
     if (existing) return existing;
-    const daily = { pnl: 0n, count: 0, withdrawn: 0n };
+    const daily: DailyTotal = { pnl: 0n, count: 0, withdrawn: 0n, phases: [] };
     totals.set(date, daily);
     return daily;
   };
@@ -197,6 +203,7 @@ export function dailyTotals(journal: Journal) {
     day.count++;
   }
   for (const withdrawal of journal.withdrawals) getDay(withdrawal.date).withdrawn += units(withdrawal.amount);
+  for (const completion of journal.phaseCompletions) getDay(completion.date).phases.push(completion);
   return totals;
 }
 

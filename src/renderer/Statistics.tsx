@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import Chart from 'chart.js/auto';
 import { ArrowDownLeft, CalendarDays, ChartNoAxesCombined, Wallet } from 'lucide-react';
 import { AnalyticsDashboard } from './AnalyticsDashboard.tsx';
+import { balanceHistory, latestPhaseCompletion } from '../analytics.ts';
 import {
-  addDays, dailyTotals, dateKey, displayDate, formatAmount, monthStart, periodRanges, units,
+  addDays, dailyTotals, dateKey, displayDate, formatAmount, monthStart, periodRanges, phaseLabel, units,
   type Account, type Journal, type Settings,
 } from '../model.ts';
 
@@ -12,7 +13,7 @@ const longTitles: Record<Settings['multiMonthPeriod'], string> = {
   quarter: 'Resultado trimestral', semester: 'Resultado semestral', year: 'Resultado anual',
 };
 
-function Balance({ points, currency, theme }: { points: { date: string; value: bigint; withdrawal: bigint }[]; currency: string; theme: string }) {
+function Balance({ points, currency, theme }: { points: ReturnType<typeof balanceHistory>; currency: string; theme: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -27,9 +28,10 @@ function Balance({ points, currency, theme }: { points: { date: string; value: b
           data: points.map(point => Number(point.value) / 1e8),
           borderColor: accent, borderWidth: 2.5, tension: 0.18, fill: true,
           pointBorderWidth: 0,
-          pointRadius: points.map(point => point.withdrawal ? 5 : 2.5),
+          pointRadius: points.map(point => point.phases.length ? 6 : point.withdrawal ? 5 : 2.5),
           pointHoverRadius: 6,
-          pointBackgroundColor: points.map(point => point.withdrawal ? css('--gold') : accent),
+          pointStyle: points.map(point => point.phases.length ? 'rectRot' : 'circle'),
+          pointBackgroundColor: points.map(point => point.phases.length ? css('--phase-ink') : point.withdrawal ? css('--gold') : accent),
           backgroundColor: context => {
             const area = context.chart.chartArea;
             if (!area) return 'transparent';
@@ -49,7 +51,12 @@ function Balance({ points, currency, theme }: { points: { date: string; value: b
             displayColors: false,
             callbacks: {
               label: item => `Saldo ${formatAmount(points[item.dataIndex].value, currency)}`,
-              afterLabel: item => points[item.dataIndex].withdrawal ? `Retirada ${formatAmount(points[item.dataIndex].withdrawal, currency)}` : '',
+              afterLabel: item => {
+                const point = points[item.dataIndex];
+                const labels = point.phases.map(completion => phaseLabel(completion.phase));
+                if (point.withdrawal) labels.push(`Retirada ${formatAmount(point.withdrawal, currency)}`);
+                return labels;
+              },
             },
           },
         },
@@ -64,7 +71,7 @@ function Balance({ points, currency, theme }: { points: { date: string; value: b
     });
     return () => chart.destroy();
   }, [points, currency, theme]);
-  return <div className="balance-canvas"><canvas ref={ref} role="img" aria-label="Evolución del saldo diario, con retiradas marcadas en dorado" /></div>;
+  return <div className="balance-canvas"><canvas ref={ref} role="img" aria-label="Evolución del saldo diario, con marcas de retiradas y fases superadas" /></div>;
 }
 
 function Period({ name, range, daily, currency, value, onChange, options, month, onMonth, byMonth = false }: {
@@ -128,38 +135,38 @@ export function Statistics({ account, journal, settings, month, setMonth, theme,
   const initial = units(account.initial);
   const today = dateKey();
   const daily = useMemo(() => dailyTotals(journal), [journal]);
-  const activity = useMemo(() => [...daily].sort(([a], [b]) => a.localeCompare(b)), [daily]);
+  const activity = useMemo(() => balanceHistory(initial, daily), [daily, initial]);
+  const balance = activity.at(-1)?.value ?? initial;
   const points = useMemo(() => {
-    let balance = initial;
-    const first = activity[0]?.[0] ?? today;
-    const series = [{ date: addDays(first, -1), value: initial, withdrawal: 0n }];
-    for (const [date, day] of activity) {
-      balance += day.pnl - day.withdrawn;
-      series.push({ date, value: balance, withdrawal: day.withdrawn });
-    }
-    if (series.at(-1)!.date < today) series.push({ date: today, value: balance, withdrawal: 0n });
+    const first = activity[0]?.date ?? today;
+    const series = [{ date: addDays(first, -1), value: initial, withdrawal: 0n, phases: [] }, ...activity];
+    if (series.at(-1)!.date < today) series.push({ date: today, value: balance, withdrawal: 0n, phases: [] });
     return series;
-  }, [activity, initial, today]);
+  }, [activity, initial, today, balance]);
   const withdrawn = journal.withdrawals.reduce((sum, item) => sum + units(item.amount), 0n);
-  const pnl = journal.trades.reduce((sum, trade) => sum + units(trade.amount), 0n);
+  const phase = latestPhaseCompletion(journal);
+  const pnl = journal.trades.reduce((sum, trade) => trade.date > (phase?.date ?? '') ? sum + units(trade.amount) : sum, 0n);
   return <>
     <div className="page-heading">
       <div><h1>Estadísticas</h1><p>Evolución de la cuenta · {account.name}</p></div>
     </div>
     <div className="metrics">
-      <div className="metric"><Wallet size={18} /><span>Saldo actual</span><strong>{formatAmount(initial + pnl - withdrawn, account.currency)}</strong></div>
-      <div className="metric"><ChartNoAxesCombined size={18} /><span>Resultado acumulado</span><strong className={pnl < 0n ? 'negative' : pnl ? 'positive' : ''}>{formatAmount(pnl, account.currency, true)}</strong></div>
+      <div className="metric"><Wallet size={18} /><span>Saldo actual</span><strong>{formatAmount(balance, account.currency)}</strong></div>
+      <div className="metric"><ChartNoAxesCombined size={18} /><span>{phase ? 'Resultado desde la última fase' : 'Resultado acumulado'}</span><strong className={pnl < 0n ? 'negative' : pnl ? 'positive' : ''}>{formatAmount(pnl, account.currency, true)}</strong></div>
       <div className="metric"><ArrowDownLeft size={18} /><span>Retiradas</span><strong>{formatAmount(withdrawn, account.currency)}</strong></div>
     </div>
     <section className="stat-panel balance-panel">
       <header><div><h2>Evolución del saldo</h2><p className="muted">Capital inicial · {formatAmount(initial, account.currency)}</p></div>
-        {withdrawn > 0n && <span className="chart-legend"><i className="legend-dot withdrawal" /> Retirada</span>}</header>
+        {(withdrawn > 0n || phase) && <div className="chart-legends">
+          {withdrawn > 0n && <span className="chart-legend"><i className="legend-dot withdrawal" /> Retirada</span>}
+          {phase && <span className="chart-legend"><i className="legend-dot phase" /> Fase superada</span>}
+        </div>}</header>
       <Balance points={points} currency={account.currency} theme={theme} />
       {!activity.length && <p className="empty-chart"><CalendarDays size={17} /> Registra una operación para empezar a ver cambios en el saldo.</p>}
     </section>
     <div className="periods">
       <ResultPeriods daily={daily} account={account} settings={settings} month={month} setMonth={setMonth} onSettings={onSettings} />
     </div>
-    <AnalyticsDashboard account={account} journal={journal} theme={theme} />
+    <AnalyticsDashboard account={account} journal={journal} theme={theme} showOrderTypes={!settings.hidden.includes('orderType')} />
   </>;
 }

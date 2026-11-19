@@ -1,4 +1,4 @@
-import { dailyTotals, units, type Account, type Journal } from './model.ts';
+import { dailyTotals, units, type Account, type Journal, type PhaseCompletion } from './model.ts';
 
 const divide = (amount: bigint, count: number) => {
   if (!count) return null;
@@ -11,9 +11,21 @@ export function toPercent(amount: bigint, base: bigint) {
 }
 
 export function accountBalance(account: Account, journal: Journal) {
-  return units(account.initial)
-    + journal.trades.reduce((sum, trade) => sum + units(trade.amount), 0n)
-    - journal.withdrawals.reduce((sum, withdrawal) => sum + units(withdrawal.amount), 0n);
+  const initial = units(account.initial);
+  return balanceHistory(initial, dailyTotals(journal)).at(-1)?.value ?? initial;
+}
+
+export function balanceHistory(initial: bigint, daily: ReturnType<typeof dailyTotals>) {
+  let value = initial;
+  return [...daily].sort(([a], [b]) => a.localeCompare(b)).map(([date, day]) => {
+    value = day.phases.length ? initial : value + day.pnl - day.withdrawn;
+    return { date, value, withdrawal: day.withdrawn, phases: day.phases };
+  });
+}
+
+export function latestPhaseCompletion(journal: Journal) {
+  return journal.phaseCompletions.reduce<PhaseCompletion | undefined>((latest, item) =>
+    !latest || item.date > latest.date || (item.date === latest.date && item.phase > latest.phase) ? item : latest, undefined);
 }
 
 export function journalAnalytics(journal: Journal) {
@@ -71,10 +83,12 @@ export function journalAnalytics(journal: Journal) {
   const instrument = [...symbolCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
   const dailyMax = [...dailyRisk.values()].reduce((max, amount) => amount > max ? amount : max, 0n);
   const withdrawalDate = journal.withdrawals.reduce((latest, item) => item.date > latest ? item.date : latest, '');
+  const phase = latestPhaseCompletion(journal);
+  const consistencyStart = phase && phase.date >= withdrawalDate ? phase.date : withdrawalDate;
   let periodNet = 0n;
   let bestDay = 0n;
   for (const [date, day] of dailyTotals(journal)) {
-    if (date <= withdrawalDate) continue;
+    if (date <= consistencyStart) continue;
     periodNet += day.pnl;
     if (day.pnl > bestDay) bestDay = day.pnl;
   }
@@ -86,7 +100,7 @@ export function journalAnalytics(journal: Journal) {
     profitFactor: grossLoss ? Number(grossProfit) / Number(grossLoss) : grossProfit ? Infinity : null,
     winLossRatio: wins && losses ? (Number(grossProfit) * losses) / (Number(grossLoss) * wins) : null,
     expectancy: divide(running, tradeCount),
-    consistency: toPercent(bestDay, periodNet), bestDay, periodNet, withdrawalDate,
+    consistency: toPercent(bestDay, periodNet), bestDay, periodNet, withdrawalDate, phase,
     sessions, orders, instrument, hours, topHour, bottomHour, busiest,
   };
 }

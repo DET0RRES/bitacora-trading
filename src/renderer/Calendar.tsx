@@ -1,8 +1,9 @@
 import { useId, useMemo, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, NotebookPen, Plus, ReceiptText, Save, Trash2, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, NotebookPen, Plus, ReceiptText, Save, Trash2, Trophy, Wallet } from 'lucide-react';
 import {
   calculatePlan, calendarDates, classify, dailyTotals, dateKey, decimal, displayDate,
-  formatAmount, moveMonth, units, type Account, type Day, type Journal, type Outcome, type Settings, type Trade, type Withdrawal,
+  formatAmount, moveMonth, phaseLabel, phases, units, type Account, type Day, type Journal, type Outcome,
+  type Phase, type PhaseCompletion, type Settings, type Trade, type Withdrawal,
 } from '../model.ts';
 import { Alert, Field, Modal, Status, useAction } from './ui.tsx';
 import { Media, RecorderControls, Thumbnail, useAttachments, useVoiceRecording } from './Attachments.tsx';
@@ -69,9 +70,10 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
           const total = totals.get(date);
           const outcome = total?.count ? labels.get(date) || classify(total.pnl, account) : null;
           const withdrawal = Boolean(total?.withdrawn);
+          const completions = total?.phases ?? [];
           const amount = total ? formatAmount(total.pnl, account.currency, true) : '';
           const descriptor = displayDate(date, { day: 'numeric', month: 'long', year: 'numeric' });
-          return <article key={date} className={`calendar-day ${date.slice(0,7) !== month.slice(0,7) ? 'outside' : ''} ${date === today ? 'is-today' : ''} ${withdrawal ? 'has-withdrawal' : outcome ? 'has-' + outcome.toLowerCase() : ''}${destination === date ? ' drag-destination' : ''}`}
+          return <article key={date} className={`calendar-day ${date.slice(0,7) !== month.slice(0,7) ? 'outside' : ''} ${date === today ? 'is-today' : ''} ${withdrawal ? 'has-withdrawal' : outcome ? 'has-' + outcome.toLowerCase() : ''}${completions.length ? ' has-phase' : ''}${destination === date ? ' drag-destination' : ''}`}
             data-date={date} onDragOver={event => {
               if (!dragged || dragged.date === date || !event.dataTransfer.types.includes(tradeDragType)) return;
               event.preventDefault();
@@ -93,7 +95,8 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
             }}>
             <div className="day-top">
               <button type="button" className="day-create" onClick={() => addTrade(date)}
-                aria-label={[`Nueva operación el ${descriptor}`, outcome ? `Total ${outcome} · ${amount}` : '', withdrawal ? 'Retirada' : ''].filter(Boolean).join(', ')}
+                aria-label={[`Nueva operación el ${descriptor}`, outcome ? `Total ${outcome} · ${amount}` : '',
+                  withdrawal ? 'Retirada' : '', ...completions.map(completion => phaseLabel(completion.phase))].filter(Boolean).join(', ')}
                 aria-current={date === today ? 'date' : undefined}>
                 <span className="day-number">{Number(date.slice(-2))}</span>
               </button>
@@ -120,6 +123,7 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
             <div className="day-markers">
               {outcome && <div className="day-total"><span>Total</span><Status kind={outcome}>{amount}</Status></div>}
               {withdrawal && <Status kind="withdrawal">{formatAmount(total!.withdrawn, account.currency)}</Status>}
+              {completions.map(completion => <Status key={completion.id} kind="phase">{phaseLabel(completion.phase)}</Status>)}
             </div>
           </article>;
         })}
@@ -127,6 +131,7 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
       <footer className="calendar-legend">
         <span><i className="legend-dot tp" /> TP</span><span><i className="legend-dot be" /> BE</span>
         <span><i className="legend-dot sl" /> SL</span><span><i className="legend-dot withdrawal" /> Retirada</span>
+        <span><i className="legend-dot phase" /> Fase superada</span>
       </footer>
     </section>
     <aside className="calendar-results" aria-label="Resultados del calendario">
@@ -136,30 +141,52 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
   </>;
 }
 
-function WithdrawalEditor({ account, date, item, onClose, refresh }: {
-  account: Account; date: string; item?: Withdrawal; onClose: () => void; refresh: () => Promise<void>;
+type Movement = Withdrawal | PhaseCompletion;
+
+function MovementEditor({ account, date, item, onClose, refresh }: {
+  account: Account; date: string; item?: Movement; onClose: () => void; refresh: () => Promise<void>;
 }) {
-  const [amount, setAmount] = useState(item?.amount ?? '');
-  const [note, setNote] = useState(item?.note ?? '');
+  const savedPhase = item && 'phase' in item ? item : undefined;
+  const withdrawal = item && 'amount' in item ? item : undefined;
+  const [kind, setKind] = useState<'withdrawal' | 'phase'>(savedPhase ? 'phase' : 'withdrawal');
+  const [phase, setPhase] = useState<Phase | ''>(savedPhase?.phase ?? '');
+  const [amount, setAmount] = useState(withdrawal?.amount ?? '');
+  const [note, setNote] = useState(withdrawal?.note ?? '');
   const [confirm, setConfirm] = useState(false);
   const action = useAction();
+  const label = kind === 'phase' ? 'fase superada' : 'retirada';
   const submit = () => action.run(async () => {
-    await window.journal.saveWithdrawal(account.id, { date, amount, note }, item?.id);
+    if (kind === 'phase') {
+      if (!phase) throw new Error('Elige la fase superada.');
+      await window.journal.savePhaseCompletion(account.id, { date, phase }, item?.id);
+    } else await window.journal.saveWithdrawal(account.id, { date, amount, note }, item?.id);
     await refresh(); onClose();
   });
-  return <Modal title={item ? 'Editar retirada' : 'Registrar retirada'} onClose={() => !action.busy && onClose()}>
+  return <Modal title={item ? `Editar ${label}` : 'Registrar movimiento'} onClose={() => !action.busy && onClose()}>
     <form onSubmit={event => { event.preventDefault(); void submit(); }}>
       <div className="dialog-body stack">
-        <Field label={`Importe de la retirada · ${account.currency}`}><input inputMode="decimal" autoFocus required value={amount}
-          onChange={event => setAmount(event.target.value)} placeholder="0,00" /></Field>
-        <Field label="Nota"><textarea rows={3} value={note} onChange={event => setNote(event.target.value)} /></Field>
-        <p className="muted">La retirada se restará del saldo desde este día.</p>
+        {!item && <div className="movement-toggle" role="group" aria-label="Tipo de movimiento">
+          <button type="button" className="secondary" aria-pressed={kind === 'withdrawal'} disabled={action.busy} onClick={() => { setKind('withdrawal'); action.setError(''); }}><ArrowDownLeft size={16} />Retirada</button>
+          <button type="button" className="secondary" aria-pressed={kind === 'phase'} disabled={action.busy} onClick={() => { setKind('phase'); action.setError(''); }}><Trophy size={16} />Fase superada</button>
+        </div>}
+        {kind === 'phase' ? <>
+          <Field label="Fase superada"><select required value={phase} onChange={event => setPhase(event.target.value ? Number(event.target.value) as Phase : '')}>
+            <option value="">Seleccionar fase</option>{phases.map(value => <option key={value} value={value}>Fase {value}</option>)}
+          </select></Field>
+          <p className="muted">Al cierre de este día, el saldo volverá a {formatAmount(units(account.initial), account.currency)}. El resultado acumulado de la nueva fase empezará en cero.</p>
+        </> : <>
+          <Field label={`Importe de la retirada · ${account.currency}`}><input inputMode="decimal" required value={amount}
+            onChange={event => setAmount(event.target.value)} placeholder="0,00" /></Field>
+          <Field label="Nota"><textarea rows={3} value={note} onChange={event => setNote(event.target.value)} /></Field>
+          <p className="muted">La retirada se restará del saldo desde este día.</p>
+        </>}
         <Alert>{action.error}</Alert>
         {confirm && <div className="confirm-inline">
-          <span>¿Eliminar esta retirada?</span>
+          <span>¿Eliminar esta {label}?</span>
           <button type="button" className="secondary small" onClick={() => setConfirm(false)}>Conservar</button>
           <button type="button" className="danger small" disabled={action.busy} onClick={() => void action.run(async () => {
-            await window.journal.deleteWithdrawal(account.id, item!.id);
+            if (savedPhase) await window.journal.deletePhaseCompletion(account.id, savedPhase.id);
+            if (withdrawal) await window.journal.deleteWithdrawal(account.id, withdrawal.id);
             await refresh(); onClose();
           })}>Eliminar</button>
         </div>}
@@ -167,7 +194,7 @@ function WithdrawalEditor({ account, date, item, onClose, refresh }: {
       <footer className="dialog-footer">
         {item && !confirm && <button type="button" className="text-danger" onClick={() => setConfirm(true)}><Trash2 size={16} /> Eliminar</button>}
         <div className="spacer" /><button type="button" className="secondary" onClick={onClose} disabled={action.busy}>Cancelar</button>
-        <button type="submit" className="primary" disabled={action.busy || confirm}>Guardar retirada</button>
+        <button type="submit" className="primary" disabled={action.busy || confirm}>Guardar {label}</button>
       </footer>
     </form>
   </Modal>;
@@ -178,6 +205,7 @@ export function DayPanel({ account, journal, date, microphone, onClose, editTrad
 }) {
   const trades = journal.trades.filter(trade => trade.date === date);
   const withdrawals = journal.withdrawals.filter(withdrawal => withdrawal.date === date);
+  const completions = journal.phaseCompletions.filter(completion => completion.date === date);
   const saved = journal.days.find(day => day.date === date);
   const [day, setDay] = useState<Day>(saved ?? { date, note: '', override: '' });
   const formId = useId();
@@ -188,7 +216,7 @@ export function DayPanel({ account, journal, date, microphone, onClose, editTrad
   });
   const dirty = day.note !== (saved?.note ?? '') || day.override !== (saved?.override ?? '')
     || recordings.items.map(item => item.id).join() !== (saved?.attachments ?? []).map(item => item.id).join();
-  const [editingWithdrawal, setEditingWithdrawal] = useState<Withdrawal | 'new' | null>(null);
+  const [movement, setMovement] = useState<Movement | 'new' | null>(null);
   const [feedback, setFeedback] = useState('');
   const action = useAction();
   const pnl = trades.reduce((sum, trade) => sum + units(trade.amount), 0n);
@@ -202,7 +230,7 @@ export function DayPanel({ account, journal, date, microphone, onClose, editTrad
         <div>{trades.length > 0 ? <><strong className={pnl < 0n ? 'negative' : pnl ? 'positive' : ''}>{formatAmount(pnl, account.currency, true)}</strong><Status kind={outcome} /></> : <strong>—</strong>}</div>
       </section>
       <div className="day-actions">
-        <button className="secondary" disabled={voice.busy} onClick={() => setEditingWithdrawal('new')}><ArrowDownLeft size={17} /> Registrar retirada</button>
+        <button className="secondary" disabled={voice.busy} onClick={() => setMovement('new')}><ArrowDownLeft size={17} /> Registrar movimiento</button>
       </div>
       <section className="stack compact">
         <div className="section-title"><h3>Operaciones</h3><span>{trades.length}</span></div>
@@ -222,13 +250,18 @@ export function DayPanel({ account, journal, date, microphone, onClose, editTrad
             </div>;
           })}</div>}
       </section>
-      {withdrawals.length > 0 && <section className="stack compact">
-        <div className="section-title"><h3>Retiradas</h3><span>{withdrawals.length}</span></div>
-        <div className="entry-list">{withdrawals.map(item => <button className="entry-row" key={item.id} onClick={() => setEditingWithdrawal(item)}>
+      {(withdrawals.length > 0 || completions.length > 0) && <section className="stack compact">
+        <div className="section-title"><h3>Movimientos</h3><span>{withdrawals.length + completions.length}</span></div>
+        <div className="entry-list">{withdrawals.map(item => <button className="entry-row" key={item.id} onClick={() => setMovement(item)}>
           <div className="entry-icon gold"><ArrowDownLeft size={17} /></div>
           <div className="entry-text"><strong>Retirada</strong>{item.note && <small>{item.note}</small>}</div>
           <strong className="gold">{formatAmount(-units(item.amount), account.currency)}</strong><ChevronRight size={16} className="muted" />
-        </button>)}</div>
+        </button>)}
+          {completions.map(item => <button className="entry-row" key={item.id} onClick={() => setMovement(item)}>
+            <div className="entry-icon phase"><Trophy size={17} /></div><div className="entry-text"><strong>{phaseLabel(item.phase)}</strong></div>
+            <ChevronRight size={16} className="muted" />
+          </button>)}
+        </div>
       </section>}
       <form id={formId} className="day-notes stack compact" onSubmit={event => {
         event.preventDefault();
@@ -259,7 +292,7 @@ export function DayPanel({ account, journal, date, microphone, onClose, editTrad
       <span role="status" className="muted">{dirty ? 'Cambios sin guardar' : feedback}</span>
       <button className="primary" type="submit" form={formId} disabled={action.busy || voice.busy}><Save size={17} /> Guardar cambios del día</button>
     </footer>
-    {editingWithdrawal && <WithdrawalEditor account={account} date={date} item={editingWithdrawal === 'new' ? undefined : editingWithdrawal}
-      onClose={() => setEditingWithdrawal(null)} refresh={refresh} />}
+    {movement && <MovementEditor account={account} date={date} item={movement === 'new' ? undefined : movement}
+      onClose={() => setMovement(null)} refresh={refresh} />}
   </Modal>;
 }

@@ -52,13 +52,15 @@ function Radar({ title, theme, axes, max }: {
   </section>;
 }
 
-export function AnalyticsDashboard({ account, journal, theme }: { account: Account; journal: Journal; theme: string }) {
+export function AnalyticsDashboard({ account, journal, theme, showOrderTypes }: { account: Account; journal: Journal; theme: string; showOrderTypes: boolean }) {
   const data = useMemo(() => journalAnalytics(journal), [journal]);
   const money = (value: bigint | null, signed = false) => value === null ? '—' : formatAmount(value, account.currency, signed);
   const pct = (value: number | null) => value === null ? '—' : countText(value) + ' %';
   const threshold = account.consistencyPercent ? Number(account.consistencyPercent) : null;
   const withinRule = threshold !== null && data.consistency !== null && data.consistency <= threshold;
-  const period = data.withdrawalDate ? `Desde el día siguiente a la retirada del ${shortDate(data.withdrawalDate)}` : 'Desde el inicio de la cuenta';
+  const period = data.phase && data.phase.date >= data.withdrawalDate
+    ? `Desde el día siguiente a la fase superada del ${shortDate(data.phase.date)}`
+    : data.withdrawalDate ? `Desde el día siguiente a la retirada del ${shortDate(data.withdrawalDate)}` : 'Desde el inicio de la cuenta';
   const axes = [
     { label: 'Tasa de éxito', raw: pct(data.winRate), score: data.winRate ?? 0 },
     { label: 'Factor de beneficio', raw: countText(data.profitFactor), score: clamp((data.profitFactor ?? 0) / 3 * 100) },
@@ -108,10 +110,10 @@ export function AnalyticsDashboard({ account, journal, theme }: { account: Accou
         { label: 'Instrumento más operado', value: data.instrument?.[0] ?? '—', hint: data.instrument ? `${data.instrument[1]} operaciones` : undefined },
       ]} />
     </section>
-    <div className="analytics-chart-grid">
+    <div className={`analytics-chart-grid${showOrderTypes ? '' : ' without-orders'}`}>
       <Radar title="Perfil de rendimiento" theme={theme} axes={axes} max={100} />
       <Radar title="Operaciones por sesión" theme={theme} axes={sessionAxes} max={Math.max(1, ...sessionAxes.map(axis => axis.score))} />
-      <section className="stat-panel analytics-panel">
+      {showOrderTypes && <section className="stat-panel analytics-panel">
         <header><h3>Tipos de órdenes</h3></header>
         {data.orders.size ? <Plot label="Distribución de órdenes de mercado, límite y stop" theme={theme} variant="orders-plot" build={color => ({
           type: 'doughnut', data: { labels: [...orderTypes], datasets: [{ data: orderCounts, backgroundColor: [color('accent'), color('blue'), color('gold')], borderWidth: 0, hoverOffset: 6 }] },
@@ -119,7 +121,7 @@ export function AnalyticsDashboard({ account, journal, theme }: { account: Accou
         })} /> : <p className="muted chart-empty">Registra algún tipo de orden para ver su distribución.</p>}
         <ul className="chart-values">{orderTypes.map((type, index) => <li key={type}><span>{type}</span><strong>{orderCounts[index]}</strong></li>)}</ul>
         {untyped > 0 && <small className="muted">{untyped} sin tipo registrado</small>}
-      </section>
+      </section>}
     </div>
     <section className="stat-panel analytics-panel">
       <header><h2><Timer size={20} /> Actividad intradía</h2></header>

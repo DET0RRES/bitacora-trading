@@ -1,7 +1,7 @@
 {
   "name": "bitacora-trading",
   "productName": "Bitácora Trading",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Diario de trading personal para Windows y macOS",
   "author": "Bitácora Trading",
   "private": true,

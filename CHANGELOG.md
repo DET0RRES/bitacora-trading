@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.2.3
+
+- Registro de retiradas y fases superadas desde el detalle del día. Cada fase devuelve el saldo al capital inicial al cierre de la fecha seleccionada.
+- Historial agrupado por día, con las notas y grabaciones diarias cuando están guardadas.
+- Opción para ocultar el tipo de orden en el formulario y su gráfica en Estadísticas.
+
 ## 0.2.2
 
 - El saldo actual queda en el centro de la cabecera. Las flechas de navegación acompañan al mes y cada casilla abre una nueva operación con esa fecha.

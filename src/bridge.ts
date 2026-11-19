@@ -4,7 +4,7 @@ import type { Attachment } from './model.ts';
 export const storeCommands = [
   'profiles', 'createProfile', 'login', 'logout', 'sessionState', 'profileState', 'selectAccount', 'saveAccount',
   'saveSettings', 'journal', 'saveTrade', 'deleteTrade', 'moveTrade', 'saveDay',
-  'saveWithdrawal', 'deleteWithdrawal', 'stageMedia', 'readMedia', 'discardMedia',
+  'saveWithdrawal', 'deleteWithdrawal', 'savePhaseCompletion', 'deletePhaseCompletion', 'stageMedia', 'readMedia', 'discardMedia',
 ] as const;
 
 export const dialogCommands = ['chooseImages', 'readThumbnail', 'microphoneStatus', 'exportBackup', 'restoreBackup'] as const;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownLeft, X } from 'lucide-react';
+import { ArrowDownLeft, Trophy, X } from 'lucide-react';
 import type { Outcome } from '../model.ts';
 
 export function errorMessage(error: unknown) {
@@ -58,9 +58,9 @@ export function Alert({ children }: { children?: ReactNode }) {
   return children ? <p className="form-error" role="alert">{children}</p> : null;
 }
 
-export function Status({ kind, children }: { kind: Outcome | 'withdrawal'; children?: ReactNode }) {
+export function Status({ kind, children }: { kind: Outcome | 'withdrawal' | 'phase'; children?: ReactNode }) {
   return <span className={`status status-${kind.toLowerCase()}`}>
-    {kind === 'withdrawal' ? <><ArrowDownLeft size={13} /> Retirada</> : <><i />{kind}</>}
+    {kind === 'withdrawal' ? <><ArrowDownLeft size={13} /> Retirada</> : kind === 'phase' ? <Trophy size={13} /> : <><i />{kind}</>}
     {children && <strong>{children}</strong>}
   </span>;
 }

@@ -1,6 +1,6 @@
 # Bitácora Trading
 
-Diario de trading de escritorio para registrar operaciones, revisar su ejecución y analizar el rendimiento de cada cuenta. Funciona sin conexión. Los perfiles, operaciones, notas, retiradas, imágenes y grabaciones se guardan en SQLite en tu ordenador.
+Diario de trading de escritorio para registrar operaciones, revisar su ejecución y analizar el rendimiento de cada cuenta. Funciona sin conexión. Los perfiles, operaciones, notas, retiradas, fases, imágenes y grabaciones se guardan en SQLite en tu ordenador.
 
 - Calendario con resultados diarios, miniaturas y operaciones que se pueden mover entre fechas.
 - Notas del día y de cada operación, capturas y grabaciones de voz con forma de onda.
@@ -13,9 +13,9 @@ Diario de trading de escritorio para registrar operaciones, revisar su ejecució
 
 1. Abre `Bitacora-Trading-Setup.exe` para probar la versión empaquetada.
 2. Crea un perfil local con un PIN o contraseña y luego una cuenta de trading con nombre, capital y moneda.
-3. En **Calendario**, pulsa cualquier casilla para abrir una nueva operación con esa fecha. El icono de cuaderno abre el detalle, donde puedes escribir una nota o registrar una retirada. Pulsa **Guardar cambios del día** para conservar la nota. Cada operación muestra su primera captura y se puede arrastrar a otra fecha.
+3. En **Calendario**, pulsa cualquier casilla para abrir una nueva operación con esa fecha. El icono de cuaderno abre el detalle. Ahí puedes escribir una nota o usar **Registrar movimiento** para elegir una retirada o una fase superada. Pulsa **Guardar cambios del día** para conservar la nota. Cada operación muestra su primera captura y se puede arrastrar a otra fecha.
 4. En **Ajustes → Micrófono**, detecta las entradas, elige el dispositivo y comprueba el nivel. En el formulario, puedes seleccionar, arrastrar o pegar imágenes. Graba, detén y guarda para conservar el audio y su gráfica de nivel.
-5. Usa **Historial** para revisar las operaciones por fecha de cierre, importe y porcentaje sobre capital inicial. En el historial y el detalle del día, **Ver más** despliega las imágenes, el audio y los comentarios de una operación. Pulsa o arrastra sobre la forma de onda para cambiar la posición del audio. Usa **Estadísticas** para ver riesgo, rendimiento, sesiones, tipos de órdenes y actividad por hora.
+5. Usa **Historial** para revisar las operaciones agrupadas por fecha de cierre. Cada fecha incluye su nota o audio cuando están guardados. **Ver más** despliega el contenido de cada operación. En **Ajustes → Campos de la operación**, desmarca **Tipo de orden** para ocultar el selector del formulario y su gráfica en Estadísticas.
 
 La versión de prueba de Windows se distribuye sin firma digital. Los perfiles se abren con PIN o contraseña. La base de datos y las copias de seguridad se guardan como archivos locales sin cifrado.
 
@@ -62,8 +62,8 @@ El resultado de cada día es la suma de las operaciones. Con el margen inicial d
 
 El resultado trimestral empieza con los últimos tres meses y permite elegir seis meses o un año. Las barras de ese panel agrupan el resultado por mes dentro del intervalo seleccionado.
 
-Una retirada se resta del saldo a partir de su fecha y conserva su propia entrada en el calendario. El resultado de trading sigue siendo la suma de operaciones. Los depósitos se pueden abordar en una versión posterior.
+Una retirada se resta del saldo a partir de su fecha. Una fase superada devuelve el saldo al capital inicial al cierre del día, después de las operaciones y retiradas de esa fecha. El resultado de la nueva fase empieza en cero al día siguiente. Las operaciones y retiradas anteriores siguen en el diario y las sumas semanales, mensuales y de largo plazo incluyen todas las operaciones de su intervalo.
 
-El drawdown mide caídas entre máximos y mínimos del resultado realizado. El diario calcula la caída dentro de cada jornada y la mayor caída acumulada. Con la regla de consistencia activada en **Ajustes → Cuentas de trading**, se compara el mejor día con el beneficio neto del período. El período empieza al día siguiente de la última retirada registrada, o desde el inicio si todavía no hay retiradas. El radar de rendimiento normaliza sus cinco ejes a 0–100 y muestra los valores originales al lado.
+El drawdown mide caídas entre máximos y mínimos del resultado realizado. El diario calcula la caída dentro de cada jornada y la mayor caída acumulada. Con la regla de consistencia activada en **Ajustes → Cuentas de trading**, se compara el mejor día con el beneficio neto del período. El período empieza al día siguiente de la retirada o fase superada más reciente, o desde el inicio de la cuenta si aún no hay movimientos. El radar de rendimiento normaliza sus cinco ejes a 0–100 y muestra los valores originales al lado.
 
 En **Ajustes → Copias y sesión** puedes exportar y restaurar una copia de todos los perfiles y adjuntos. Restaurar solicita confirmación, crea una copia local de recuperación y sustituye el diario por el contenido de la copia elegida.

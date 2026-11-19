@@ -2,14 +2,15 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypt
 import { copyFileSync, renameSync, rmSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import {
-  compareRiskReward, decimal, defaultSettings, imageTypes, multiMonthPeriods, newTrade, optionalFields, orderTypes, units, validDate,
+  compareRiskReward, decimal, defaultSettings, imageTypes, multiMonthPeriods, newTrade, optionalFields, orderTypes, phases, units, validDate,
   type Account, type AccountFields, type Attachment, type Catalog, type Day, type Execution,
-  type Journal, type Profile, type ProfileState, type Settings, type TradeFields, type Withdrawal,
+  type Journal, type PhaseCompletion, type Profile, type ProfileState, type Settings, type TradeFields, type Withdrawal,
 } from './model.ts';
 
 const appId = 0x42495441;
-const schemaVersion = 2;
-const backupTables = ['profiles', 'accounts', 'trades', 'days', 'withdrawals', 'attachments', 'preferences'];
+const schemaVersion = 3;
+const legacyBackupTables = ['profiles', 'accounts', 'trades', 'days', 'withdrawals', 'attachments', 'preferences'];
+const backupTables = [...legacyBackupTables, 'phase_completions'];
 const mediaTypes = new Set([...Object.values(imageTypes), 'image/vnd.microsoft.icon']);
 const staged = 'trade IS NULL AND day_date IS NULL';
 const accountColumns = "id, name, currency, initial, be_percent AS bePercent, COALESCE(consistency_percent,'') AS consistencyPercent";
@@ -115,6 +116,11 @@ export class JournalStore {
       ALTER TABLE attachments ADD COLUMN day_date TEXT;
       ALTER TABLE attachments ADD COLUMN waveform TEXT;
       CREATE INDEX attachment_days ON attachments(account, day_date, ordinal);
+      PRAGMA user_version = 2;
+    `));
+    if (version < 3) this.transaction(() => this.db.exec(`
+      CREATE TABLE phase_completions (id TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        date TEXT NOT NULL, phase INTEGER NOT NULL CHECK(phase IN (1,2,3)), UNIQUE(account,date,phase)) STRICT;
       PRAGMA user_version = ${schemaVersion};
     `));
     this.db.exec(`DELETE FROM attachments WHERE ${staged}`);
@@ -265,6 +271,7 @@ export class JournalStore {
       days: this.all<Day>('SELECT date,note,override FROM days WHERE account=?', id)
         .map(day => dayAudio.has(day.date) ? { ...day, attachments: dayAudio.get(day.date) } : day),
       withdrawals: this.all<Withdrawal>('SELECT id,date,amount,note FROM withdrawals WHERE account=? ORDER BY date DESC, rowid DESC', id),
+      phaseCompletions: this.all<PhaseCompletion>('SELECT id,date,phase FROM phase_completions WHERE account=? ORDER BY date DESC,phase', id),
     };
   }
   saveTrade(account: string, input: TradeFields, media: string[], id?: string) {
@@ -340,6 +347,23 @@ export class JournalStore {
     this.ownedAccount(account);
     this.run('DELETE FROM withdrawals WHERE account=? AND id=?', account, id);
   }
+  savePhaseCompletion(account: string, item: Omit<PhaseCompletion, 'id'>, id?: string) {
+    this.ownedAccount(account);
+    validDay(item.date);
+    if (!phases.includes(item.phase)) throw new Error('Elige la fase superada.');
+    if (this.get('SELECT id FROM phase_completions WHERE account=? AND date=? AND phase=? AND id<>?', account, item.date, item.phase, id ?? '')) {
+      throw new Error('Esta fase ya está registrada para ese día.');
+    }
+    if (id) {
+      if (this.run('UPDATE phase_completions SET date=?,phase=? WHERE account=? AND id=?', item.date, item.phase, account, id).changes !== 1) {
+        throw new Error('No se encontró la fase superada.');
+      }
+    } else this.run('INSERT INTO phase_completions VALUES (?,?,?,?)', randomUUID(), account, item.date, item.phase);
+  }
+  deletePhaseCompletion(account: string, id: string) {
+    this.ownedAccount(account);
+    this.run('DELETE FROM phase_completions WHERE account=? AND id=?', account, id);
+  }
   stageMedia(account: string, name: string, mime: string, kind: Attachment['kind'], data: Uint8Array, samples?: number[]): Attachment {
     this.ownedAccount(account);
     if (!data.byteLength) throw new Error('El archivo está vacío.');
@@ -389,7 +413,7 @@ export class JournalStore {
         || version < 1 || version > schemaVersion
         || backup.prepare('PRAGMA quick_check').get()?.quick_check !== 'ok'
         || backup.prepare('PRAGMA foreign_key_check').get()) throw new Error('La copia no es válida o pertenece a otra versión.');
-      for (const table of backupTables) backup.prepare(`SELECT * FROM ${table} LIMIT 0`).all();
+      for (const table of version >= 3 ? backupTables : legacyBackupTables) backup.prepare(`SELECT * FROM ${table} LIMIT 0`).all();
       return version;
     } finally {
       backup.close();
@@ -404,7 +428,7 @@ export class JournalStore {
       try {
         this.transaction(() => {
           for (const table of [...backupTables].reverse()) this.db.exec(`DELETE FROM main.${table}`);
-          for (const table of backupTables) {
+          for (const table of version >= 3 ? backupTables : legacyBackupTables) {
             const columns = version === 1 ? versionOneColumns[table] : undefined;
             this.db.exec(columns
               ? `INSERT INTO main.${table}(${columns}) SELECT ${columns} FROM imported.${table}`

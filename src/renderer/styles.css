@@ -25,6 +25,8 @@
   --blue-bg: #e6eeff;
   --gold: #855807;
   --gold-bg: #fff0cd;
+  --phase-ink: #42495e;
+  --phase-bg: #eef0f6;
   --orange: #934517;
   --orange-bg: #ffe8d8;
   --chart-fill: #7867de38;
@@ -56,6 +58,8 @@
   --blue-bg: #233650;
   --gold: #f1c570;
   --gold-bg: #40331f;
+  --phase-ink: #f7f8ff;
+  --phase-bg: #343848;
   --orange: #ffbb91;
   --orange-bg: #483026;
   --chart-fill: #9e8bff44;
@@ -217,6 +221,7 @@ button svg { flex: none; }
 .calendar-day.has-be { background: color-mix(in srgb, var(--blue-bg) 27%, var(--panel)); }
 .calendar-day.has-sl { background: color-mix(in srgb, var(--negative-bg) 26%, var(--panel)); }
 .calendar-day.has-withdrawal { background: color-mix(in srgb, var(--gold-bg) 57%, var(--panel)); box-shadow: inset 0 2px color-mix(in srgb, var(--gold) 49%, transparent); }
+.calendar-day.has-phase { background: color-mix(in srgb, var(--phase-bg) 67%, var(--panel)); box-shadow: inset 0 2px color-mix(in srgb, var(--phase-ink) 59%, transparent); }
 .calendar-day.drag-destination { background: var(--accent-bg); box-shadow: inset 0 0 0 2px var(--accent); }
 .day-top { display: flex; align-items: center; justify-content: space-between; gap: 1px; }
 .day-create { display: flex; border: 0; background: transparent; color: inherit; padding: 0; }
@@ -256,6 +261,7 @@ button svg { flex: none; }
 .status-be { color: var(--blue); background: var(--blue-bg); }
 .status-sl { color: var(--negative); background: var(--negative-bg); }
 .status-withdrawal { color: var(--gold); background: var(--gold-bg); }
+.status-phase { color: var(--phase-ink); background: var(--phase-bg); border: 1px solid color-mix(in srgb, var(--phase-ink) 35%, transparent); }
 .calendar-legend { border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 20px; padding: 14px 21px; font-size: 12px; color: var(--muted); }
 .calendar-legend span, .chart-legend { display: inline-flex; align-items: center; gap: 6px; }
 .legend-dot { width: 8px; height: 8px; }
@@ -263,6 +269,7 @@ button svg { flex: none; }
 .legend-dot.be { background: var(--blue); }
 .legend-dot.sl { background: var(--negative); }
 .legend-dot.withdrawal { background: var(--gold); }
+.legend-dot.phase { background: var(--phase-ink); border-radius: 1px; transform: rotate(45deg); }
 
 .dialog {
   padding: 0; border: 1px solid var(--line); background: var(--panel); color: var(--fg);
@@ -380,6 +387,8 @@ button svg { flex: none; }
 .day-summary > div, .day-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .day-summary > div > strong { font-size: 28px; font-weight: 720; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .day-actions > button { flex: 1; }
+.movement-toggle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.movement-toggle button[aria-pressed="true"] { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); }
 .section-title { display: flex; align-items: center; gap: 7px; min-height: 20px; }
 .section-title h3 { display: flex; align-items: center; gap: 7px; }
 .section-title > span { font-size: 11px; color: var(--muted); border: 1px solid var(--line); padding: 1px 5px; border-radius: 5px; }
@@ -392,6 +401,7 @@ button svg { flex: none; }
 button.entry-row:hover { background: var(--hover); }
 .entry-icon { display: grid; place-items: center; width: 33px; height: 33px; flex: none; background: var(--accent-bg); color: var(--accent); border-radius: 8px; }
 .entry-icon.gold { background: var(--gold-bg); color: var(--gold); }
+.entry-icon.phase { background: var(--phase-bg); color: var(--phase-ink); }
 .entry-text { display: grid; min-width: 0; flex: 1; }
 .entry-text > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .entry-text small { color: var(--muted); font-size: 12px; margin-top: 3px; }
@@ -407,6 +417,7 @@ button.entry-row:hover { background: var(--hover); }
 .stat-panel > header { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
 .stat-panel > header p { margin-top: 5px; }
 .chart-legend { color: var(--muted); font-size: 12px; padding-top: 4px; white-space: nowrap; }
+.chart-legends { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 5px 14px; }
 .balance-canvas { height: clamp(180px, 27vh, 320px); min-width: 0; margin-top: 17px; }
 .balance-canvas canvas, .analytics-plot canvas { max-width: 100%; }
 .empty-chart { display: flex; align-items: center; gap: 8px; color: var(--muted); margin-top: 10px; }
@@ -443,6 +454,7 @@ button.entry-row:hover { background: var(--hover); }
 .analytics-caption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; }
 .analytics-caption span { color: var(--muted); font-size: 11px; }
 .analytics-chart-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.analytics-chart-grid.without-orders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .analytics-plot { position: relative; min-width: 0; height: 207px; }
 .radar-plot, .orders-plot { height: 190px; }
 .chart-values { padding: 0; margin: 0; list-style: none; display: grid; gap: 7px; }
@@ -453,8 +465,13 @@ button.entry-row:hover { background: var(--hover); }
 .history-scroll table { width: 100%; border-collapse: collapse; white-space: nowrap; text-align: left; }
 .history-scroll th, .history-scroll td { padding: 10px 9px; border-bottom: 1px solid var(--line); }
 .history-scroll th { font-size: 12px; color: var(--muted); }
+.history-scroll th.history-date { padding: 13px 9px; font-size: 13px; color: var(--fg); background: var(--hover); }
+.history-date time { display: block; }
+.history-date time::first-letter { text-transform: uppercase; }
 .history-scroll td { font-variant-numeric: tabular-nums; }
-.history-scroll td small { margin-inline-start: 6px; color: var(--muted); }
+.history-scroll .history-day-media > td { white-space: normal; }
+.history-day-note { padding: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
+.history-day-note h3 { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .history-scroll td:nth-child(4), .history-scroll td:nth-child(5) { color: var(--result-ink); font-weight: 660; }
 .history-scroll tbody tr:hover { background: var(--surface); }
 .history-scroll tr.has-evidence > td { border-bottom: 0; padding-bottom: 3px; }

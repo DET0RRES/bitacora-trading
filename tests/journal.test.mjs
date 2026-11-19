@@ -9,7 +9,7 @@ import {
   dailyTotals, newTrade, periodRanges, units,
 } from '../src/model.ts';
 import { JournalStore } from '../src/storage.ts';
-import { accountBalance, journalAnalytics } from '../src/analytics.ts';
+import { accountBalance, balanceHistory, journalAnalytics } from '../src/analytics.ts';
 
 test('the BE margin uses the original capital and exact decimal units', () => {
   const account = { initial: '100000', bePercent: '0.05' };
@@ -54,6 +54,7 @@ test('analytics distinguishes daily and overall drawdown, withdrawals and tradin
     ],
     days: [],
     withdrawals: [{ id: 'w', date: '2026-11-16', amount: '500', note: '' }],
+    phaseCompletions: [],
   };
   const data = journalAnalytics(journal);
   assert.equal(data.tradeCount, 4);
@@ -98,12 +99,12 @@ test('accounts, labels, notes, attachments and withdrawals survive reopening and
     const dayAudio = store.stageMedia(first, 'audio del día', 'audio/webm;codecs=opus', 'audio', bytes, [6, 55, 80]);
     store.saveDay(first, { date, note: 'Nota del día', override: 'TP' }, [dayAudio.id]);
     store.saveWithdrawal(first, { date, amount: '500', note: 'Pago' });
-    assert.deepEqual(dailyTotals(store.journal(first)).get(date), { pnl: units('4.4'), count: 2, withdrawn: units('500') });
+    assert.deepEqual(dailyTotals(store.journal(first)).get(date), { pnl: units('4.4'), count: 2, withdrawn: units('500'), phases: [] });
     const nextDay = '2026-11-20';
     store.moveTrade(first, trade, nextDay);
     const moved = store.journal(first);
-    assert.deepEqual(dailyTotals(moved).get(date), { pnl: units('-116'), count: 1, withdrawn: units('500') });
-    assert.deepEqual(dailyTotals(moved).get(nextDay), { pnl: units('120.4'), count: 1, withdrawn: 0n });
+    assert.deepEqual(dailyTotals(moved).get(date), { pnl: units('-116'), count: 1, withdrawn: units('500'), phases: [] });
+    assert.deepEqual(dailyTotals(moved).get(nextDay), { pnl: units('120.4'), count: 1, withdrawn: 0n, phases: [] });
     assert.equal(moved.days[0].note, 'Nota del día');
     assert.equal(moved.trades.find(item => item.id === trade).attachments.length, 2);
     assert.throws(() => store.moveTrade(second, trade, nextDay));
@@ -115,7 +116,7 @@ test('accounts, labels, notes, attachments and withdrawals survive reopening and
       legacy.exec("UPDATE profiles SET settings=json_remove(settings, '$.microphoneDevice')");
       assert.equal(store.profileState().settings.microphoneDevice, '');
     } finally { legacy.close(); }
-    store.saveSettings({ ...store.profileState().settings, microphoneDevice: 'input-demo' });
+    store.saveSettings({ ...store.profileState().settings, microphoneDevice: 'input-demo', hidden: ['orderType'] });
     assert.ok(store.profileState().settings.catalogs.confidence.includes('Meh'));
     assert.equal(store.journal(second).trades.length, 0);
     assert.throws(() => store.saveTrade(first, { ...newTrade(date), amount: '999' }, [image.id]));
@@ -128,6 +129,7 @@ test('accounts, labels, notes, attachments and withdrawals survive reopening and
     assert.throws(() => store.login(profile.id, 'bad'));
     assert.equal(store.login(profile.id, '2468').currentAccountId, first);
     assert.equal(store.profileState().settings.microphoneDevice, 'input-demo');
+    assert.deepEqual(store.profileState().settings.hidden, ['orderType']);
     assert.deepEqual(store.readMedia(first, image.id).data, bytes);
     store.createProfile('Perfil B', '3333');
     assert.throws(() => store.journal(first), /no pertenece/);
@@ -168,7 +170,8 @@ test('an older backup and its records remain readable after the upgrade', () => 
   fixture.close();
   const legacy = new DatabaseSync(oldPath);
   try {
-    legacy.exec(`DROP INDEX attachment_days;
+    legacy.exec(`DROP TABLE phase_completions;
+      DROP INDEX attachment_days;
       ALTER TABLE accounts DROP COLUMN consistency_percent;
       ALTER TABLE attachments DROP COLUMN day_date;
       ALTER TABLE attachments DROP COLUMN waveform;
@@ -182,6 +185,7 @@ test('an older backup and its records remain readable after the upgrade', () => 
     assert.equal(current.login(profile.id, '1234').accounts[0].consistencyPercent, '');
     assert.equal(current.journal(account).trades[0].entryTime, '');
     assert.equal(current.journal(account).trades[0].time, '10:50');
+    assert.deepEqual(current.journal(account).phaseCompletions, []);
     const migrated = new JournalStore(oldPath);
     try {
       migrated.login(profile.id, '1234');
@@ -189,6 +193,68 @@ test('an older backup and its records remain readable after the upgrade', () => 
     } finally { migrated.close(); }
   } finally {
     current.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('phase completions reset only the account balance at the end of a day and survive backup', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'bitacora-phase-'));
+  const path = join(directory, 'diario.sqlite');
+  const copy = join(directory, 'fases.bitacora');
+  const v2 = join(directory, 'v2.bitacora');
+  const store = new JournalStore(path);
+  try {
+    const { profile } = store.createProfile('Evaluación', '1234');
+    const fields = { name: 'Principal', currency: 'EUR', initial: '100000', bePercent: '0,05' };
+    const account = store.saveAccount(fields).currentAccountId;
+    const other = store.saveAccount({ ...fields, name: 'Otra cuenta' }).currentAccountId;
+    const first = '2026-11-16';
+    const passed = '2026-11-17';
+    const next = '2026-11-18';
+    const nextCompletion = '2026-11-19';
+    for (const [date, amount] of [[first, '5000'], [passed, '200'], [next, '-150'], [nextCompletion, '250']]) {
+      store.saveTrade(account, { ...newTrade(date), amount }, []);
+    }
+    store.saveWithdrawal(account, { date: passed, amount: '100', note: 'Retirada de la fase' });
+    store.saveWithdrawal(account, { date: next, amount: '50', note: '' });
+    store.exportBackup(v2);
+    const old = new DatabaseSync(v2);
+    try { old.exec('DROP TABLE phase_completions; PRAGMA user_version=2; PRAGMA journal_mode=DELETE;'); }
+    finally { old.close(); }
+    store.savePhaseCompletion(account, { date: passed, phase: 1 });
+    assert.throws(() => store.savePhaseCompletion(account, { date: passed, phase: 1 }), /ya está registrada/);
+    assert.throws(() => store.savePhaseCompletion(account, { date: passed, phase: 4 }), /Elige la fase/);
+    assert.throws(() => store.savePhaseCompletion(account, { date: '2026-11-31', phase: 2 }), /fecha válida/);
+    const firstPhase = store.journal(account).phaseCompletions[0];
+    assert.throws(() => store.savePhaseCompletion(other, { date: passed, phase: 2 }, firstPhase.id), /No se encontró/);
+    const journal = store.journal(account);
+    const timeline = balanceHistory(units(fields.initial), dailyTotals(journal));
+    assert.deepEqual(timeline.map(point => point.value), ['105000', '100000', '99800', '100050'].map(units));
+    assert.equal(timeline[1].withdrawal, units('100'));
+    assert.equal(timeline[1].phases[0].phase, 1);
+    assert.equal(dailyTotals(journal).get(passed).pnl, units('200'));
+    assert.equal(journalAnalytics(journal).periodNet, units('250'));
+    assert.equal(accountBalance(fields, journal), units('100050'));
+    assert.equal(accountBalance(fields, store.journal(other)), units('100000'));
+    store.savePhaseCompletion(account, { date: nextCompletion, phase: 2 });
+    const secondPhase = store.journal(account).phaseCompletions[0];
+    store.savePhaseCompletion(account, { date: nextCompletion, phase: 3 }, secondPhase.id);
+    assert.equal(accountBalance(fields, store.journal(account)), units('100000'));
+    assert.equal(journalAnalytics(store.journal(account)).periodNet, 0n);
+    store.exportBackup(copy);
+    store.deletePhaseCompletion(account, secondPhase.id);
+    assert.equal(accountBalance(fields, store.journal(account)), units('100050'));
+    assert.equal(store.validateBackup(v2), 2);
+    store.restoreBackup(v2);
+    store.login(profile.id, '1234');
+    assert.equal(store.journal(account).phaseCompletions.length, 0);
+    assert.equal(store.journal(account).trades.length, 4);
+    store.restoreBackup(copy);
+    store.login(profile.id, '1234');
+    assert.deepEqual(store.journal(account).phaseCompletions.map(item => item.phase), [3, 1]);
+    assert.equal(accountBalance(fields, store.journal(account)), units('100000'));
+  } finally {
+    store.close();
     rmSync(directory, { recursive: true, force: true });
   }
 });

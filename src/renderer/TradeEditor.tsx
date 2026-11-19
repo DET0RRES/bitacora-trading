@@ -104,7 +104,9 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
   const amountField = useRef<HTMLInputElement>(null);
   const amountMessage = useId();
   const action = useAction();
-  const visible = (field: keyof typeof labels | 'prices' | 'checks' | 'date' | 'time' | 'notes' | 'images' | 'audio') => !settings.hidden.includes(field);
+  const visible = (field: Settings['hidden'][number]) => !settings.hidden.includes(field);
+  const showTiming = visible('orderType') || visible('date') || visible('time');
+  const timingLabel = visible('orderType') ? visible('date') || visible('time') ? 'Tipo de orden y fechas' : 'Tipo de orden' : 'Fechas y horas';
   const locked = action.busy || uploading || voice.busy;
   const plan = calculatePlan(fields);
   const comparison = compareRiskReward(fields.rr || plan.rr);
@@ -236,12 +238,13 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
           <ExecutionField label="¿Colocaste bien el SL?" value={fields.slCorrect} onChange={value => set('slCorrect', value)} />
           <ExecutionField label="¿Ejecutaste bien la entrada?" value={fields.entryCorrect} onChange={value => set('entryCorrect', value)} />
         </details>}
-        <details className="form-section trade-timing" open={Boolean(trade && (trade.orderType || trade.entryDate || trade.entryTime || trade.time))}>
-          <summary>Tipo de orden y fechas <ChevronDown size={17} /></summary>
+        {showTiming && <details className="form-section trade-timing" open={Boolean(trade && (
+          (visible('orderType') && trade.orderType) || (visible('date') && trade.entryDate) || (visible('time') && (trade.entryTime || trade.time))))}>
+          <summary>{timingLabel} <ChevronDown size={17} /></summary>
           <div className="form-grid">
-            <Field label="Tipo de orden"><select value={fields.orderType} onChange={event => set('orderType', event.target.value as TradeFields['orderType'])}>
+            {visible('orderType') && <Field label="Tipo de orden"><select value={fields.orderType} onChange={event => set('orderType', event.target.value as TradeFields['orderType'])}>
               <option value="">Sin especificar</option>{orderTypes.map(type => <option key={type}>{type}</option>)}
-            </select></Field>
+            </select></Field>}
             {visible('date') && <Field label="Fecha de entrada"><input type="date" min="1900-01-01" value={fields.entryDate}
               onChange={event => set('entryDate', event.target.value)} /></Field>}
             {visible('time') && <Field label="Hora de entrada"><input type="time" step={60} value={fields.entryTime}
@@ -251,7 +254,7 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
             {visible('time') && <Field label="Hora de cierre"><input type="time" step={60} value={fields.time}
               onChange={event => set('time', event.target.value)} /></Field>}
           </div>
-        </details>
+        </details>}
         <Alert>{action.error}</Alert>
       </div>
       <footer className="dialog-footer">
