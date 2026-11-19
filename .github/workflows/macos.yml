@@ -2,6 +2,11 @@ name: Compilar macOS Apple Silicon
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Etiqueta de la versión que se va a compilar
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -17,13 +22,16 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          ref: refs/tags/${{ inputs.release_tag }}
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '24'
       - name: Verificar etiqueta y arquitectura
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           version="$(node -p 'require("./package.json").version')"
-          test "$GITHUB_REF" = "refs/tags/v$version"
+          test "$RELEASE_TAG" = "v$version"
           test "$(uname -m)" = arm64
       - name: Instalar y comprobar
         run: |
@@ -46,7 +54,7 @@ jobs:
           plist="$app/Contents/Info.plist"
           executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
           binary="$app/Contents/MacOS/$executable"
-          lipo -verify_arch arm64 "$binary"
+          lipo "$binary" -verify_arch arm64
           codesign --verify --deep --strict "$app"
           /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$plist"
           ELECTRON_RUN_AS_NODE=1 "$binary" -e 'const assert = require("node:assert/strict"); assert.equal(process.arch, "arm64"); const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(":memory:"); assert.equal(db.prepare("SELECT 1 AS ok").get().ok, 1); db.close();'
