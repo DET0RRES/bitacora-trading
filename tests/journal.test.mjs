@@ -34,8 +34,11 @@ test('calendar weeks start on Monday and configured periods use calendar days', 
   assert.equal(calendarDates('2026-11-19', true)[0], '2026-10-26');
   assert.ok(!calendarDates('2026-11-19', false).includes('2026-11-21'));
   assert.deepEqual(periodRanges({ ...defaultSettings, weekPeriod: 'last-week' }, '2026-08-20', '2026-11-19'),
-    { weekly: ['2026-11-09', '2026-11-15'], monthly: ['2026-08-01', '2026-08-31'] });
+    { weekly: ['2026-11-09', '2026-11-15'], monthly: ['2026-08-01', '2026-08-31'], long: ['2026-08-20', '2026-11-19'] });
   assert.deepEqual(periodRanges(defaultSettings, '2026-11-19', '2026-11-19').weekly, ['2026-11-13', '2026-11-19']);
+  assert.deepEqual(periodRanges({ ...defaultSettings, multiMonthPeriod: 'semester' }, '2026-11-19', '2026-11-19').long, ['2026-05-20', '2026-11-19']);
+  assert.deepEqual(periodRanges({ ...defaultSettings, multiMonthPeriod: 'year' }, '2024-02-29', '2024-02-29').long, ['2023-03-01', '2024-02-29']);
+  assert.deepEqual(periodRanges(defaultSettings, '2026-05-31', '2026-05-31').long, ['2026-03-01', '2026-05-31']);
 });
 
 test('analytics distinguishes daily and overall drawdown, withdrawals and trading metrics', () => {

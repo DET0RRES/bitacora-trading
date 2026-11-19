@@ -2,7 +2,7 @@ import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypt
 import { copyFileSync, renameSync, rmSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import {
-  compareRiskReward, decimal, defaultSettings, imageTypes, newTrade, optionalFields, orderTypes, units, validDate,
+  compareRiskReward, decimal, defaultSettings, imageTypes, multiMonthPeriods, newTrade, optionalFields, orderTypes, units, validDate,
   type Account, type AccountFields, type Attachment, type Catalog, type Day, type Execution,
   type Journal, type Profile, type ProfileState, type Settings, type TradeFields, type Withdrawal,
 } from './model.ts';
@@ -229,7 +229,8 @@ export class JournalStore {
   saveSettings(input: Settings) {
     if (!['light', 'dark', 'system'].includes(input.theme)
       || !['seven', 'last-week'].includes(input.weekPeriod)
-      || !['thirty', 'calendar'].includes(input.monthPeriod)) throw new Error('Selecciona un ajuste válido.');
+      || !['thirty', 'calendar'].includes(input.monthPeriod)
+      || !Object.hasOwn(multiMonthPeriods, input.multiMonthPeriod)) throw new Error('Selecciona un ajuste válido.');
     const catalogs = Object.fromEntries((Object.keys(defaultSettings.catalogs) as Catalog[]).map(key => {
       const options = input.catalogs[key].map(option => requiredText(option, 'La opción', 80));
       return [key, [...new Map(options.map(option => [option.toLocaleLowerCase('es'), option])).values()]];
@@ -237,6 +238,7 @@ export class JournalStore {
     const settings: Settings = {
       theme: input.theme, microphoneDevice: typeof input.microphoneDevice === 'string' ? input.microphoneDevice : '',
       weekends: Boolean(input.weekends), weekPeriod: input.weekPeriod, monthPeriod: input.monthPeriod,
+      multiMonthPeriod: input.multiMonthPeriod,
       hidden: [...new Set(input.hidden.filter(field => Object.hasOwn(optionalFields, field)))],
       catalogs,
     };

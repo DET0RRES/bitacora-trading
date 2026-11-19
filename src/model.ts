@@ -12,18 +12,21 @@ export const optionalFields: Record<OptionalField, string> = {
   notes: 'Notas de la operación', images: 'Imágenes', audio: 'Grabaciones',
 };
 
+export const multiMonthPeriods = { quarter: 3, semester: 6, year: 12 } as const;
+
 export interface Settings {
   theme: 'system' | 'dark' | 'light';
   microphoneDevice: string;
   weekends: boolean;
   weekPeriod: 'seven' | 'last-week';
   monthPeriod: 'thirty' | 'calendar';
+  multiMonthPeriod: keyof typeof multiMonthPeriods;
   hidden: OptionalField[];
   catalogs: Record<Catalog, string[]>;
 }
 
 export const defaultSettings: Settings = {
-  theme: 'system', microphoneDevice: '', weekends: false, weekPeriod: 'seven', monthPeriod: 'calendar', hidden: [],
+  theme: 'system', microphoneDevice: '', weekends: false, weekPeriod: 'seven', monthPeriod: 'calendar', multiMonthPeriod: 'quarter', hidden: [],
   catalogs: {
     symbol: ['XAUUSD', 'NQ'],
     confidence: ['Alto', 'Medio', 'Bajo'],
@@ -203,5 +206,10 @@ export function periodRanges(settings: Settings, month: string, today = dateKey(
     ? [addDays(today, -6), today] : [addDays(thisMonday, -7), addDays(thisMonday, -1)];
   const monthly = settings.monthPeriod === 'thirty'
     ? [addDays(today, -29), today] : [monthStart(month), addDays(moveMonth(month, 1), -1)];
-  return { weekly, monthly };
+  const months = multiMonthPeriods[settings.multiMonthPeriod];
+  const startMonth = moveMonth(today, -months);
+  const lastDay = Number(addDays(moveMonth(startMonth, 1), -1).slice(-2));
+  const boundary = Math.min(Number(today.slice(-2)), lastDay);
+  const long = [addDays(startMonth, boundary), today];
+  return { weekly, monthly, long };
 }

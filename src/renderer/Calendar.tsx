@@ -8,13 +8,14 @@ import { Alert, Field, Modal, Status, useAction } from './ui.tsx';
 import { Media, RecorderControls, Thumbnail, useAttachments, useVoiceRecording } from './Attachments.tsx';
 import { accountBalance } from '../analytics.ts';
 import { ResultPeriods } from './Statistics.tsx';
+import { hasTradeEvidence, TradeEvidence } from './TradeEvidence.tsx';
 
 const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const tradeDragType = 'application/x-bitacora-trade';
 
 export function Calendar({ account, journal, settings, month, setMonth, openDay, addTrade, editTrade, refresh, onSettings }: {
   account: Account; journal: Journal; settings: Settings; month: string; setMonth: (month: string) => void;
-  openDay: (day: string) => void; addTrade: () => void;
+  openDay: (day: string) => void; addTrade: (day: string) => void;
   editTrade: (trade: Trade) => void; refresh: () => Promise<void>; onSettings: (settings: Settings) => void;
 }) {
   const today = dateKey();
@@ -40,11 +41,12 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
   return <>
     <div className="page-heading">
       <div><h1>Calendario</h1><p>Diario de operaciones · {account.name}</p></div>
-      <div className="calendar-heading-actions">
-        <div className="calendar-balance"><Wallet size={19} /><div><small>Saldo registrado</small><strong>{formatAmount(accountBalance(account, journal), account.currency)}</strong></div></div>
-        <button className="primary" onClick={addTrade}><Plus size={18} /> Nueva operación</button>
-      </div>
+      <button className="primary" onClick={() => addTrade(today)}><Plus size={18} /> Nueva operación</button>
     </div>
+    <section className="calendar-balance" aria-label="Saldo de la cuenta">
+      <span><Wallet size={16} />Saldo registrado</span>
+      <strong>{formatAmount(accountBalance(account, journal), account.currency)}</strong>
+    </section>
     <Alert>{moving.error}</Alert>
     <div className="calendar-layout">
     <section className="calendar-panel">
@@ -91,11 +93,16 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
                 await refresh();
               });
             }}>
-            <button type="button" className="day-top day-open" onClick={() => openDay(date)}
-              aria-label={[descriptor, outcome ? `Total ${outcome} · ${amount}` : '', withdrawal ? 'Retirada' : ''].filter(Boolean).join(', ')}
-              aria-current={date === today ? 'date' : undefined}>
-              <span className="day-number">{Number(date.slice(-2))}</span><Plus size={15} className="day-add" />
-            </button>
+            <div className="day-top">
+              <button type="button" className="day-open" onClick={() => openDay(date)}
+                aria-label={[descriptor, outcome ? `Total ${outcome} · ${amount}` : '', withdrawal ? 'Retirada' : ''].filter(Boolean).join(', ')}
+                aria-current={date === today ? 'date' : undefined}>
+                <span className="day-number">{Number(date.slice(-2))}</span>
+              </button>
+              <button type="button" className="day-add icon-button" aria-label={`Añadir operación el ${descriptor}`} onClick={() => addTrade(date)}>
+                <Plus size={15} />
+              </button>
+            </div>
             {(tradesByDay.get(date) ?? []).map(trade => {
               const result = units(trade.amount);
               const formatted = formatAmount(result, account.currency, true);
@@ -207,12 +214,15 @@ export function DayPanel({ account, journal, date, microphone, onClose, editTrad
             const plan = calculatePlan(trade);
             const amount = units(trade.amount);
             const description = [trade.direction || plan.direction, trade.session, trade.time].filter(Boolean).join(' · ');
-            return <button key={trade.id} className="entry-row" disabled={voice.busy} onClick={() => editTrade(trade)}>
-              <div className="entry-icon"><ArrowUpRight size={17} /></div>
-              <div className="entry-text"><strong>{trade.symbol || 'Operación'}</strong>{description && <small>{description}</small>}</div>
-              <strong className={amount < 0n ? 'negative' : amount ? 'positive' : ''}>{formatAmount(amount, account.currency, true)}</strong>
-              <ChevronRight size={16} className="muted" />
-            </button>;
+            return <div className="day-trade-entry" key={trade.id}>
+              <button className="entry-row" disabled={voice.busy} onClick={() => editTrade(trade)}>
+                <div className="entry-icon"><ArrowUpRight size={17} /></div>
+                <div className="entry-text"><strong>{trade.symbol || 'Operación'}</strong>{description && <small>{description}</small>}</div>
+                <strong className={amount < 0n ? 'negative' : amount ? 'positive' : ''}>{formatAmount(amount, account.currency, true)}</strong>
+                <ChevronRight size={16} className="muted" />
+              </button>
+              {hasTradeEvidence(trade) && <TradeEvidence account={account.id} trade={trade} />}
+            </div>;
           })}</div>}
       </section>
       {withdrawals.length > 0 && <section className="stack compact">

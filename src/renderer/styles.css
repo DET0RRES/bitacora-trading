@@ -188,12 +188,14 @@ button svg { flex: none; }
 .calendar-results .period-panel header { display: grid; gap: 9px; }
 .calendar-results .period-panel select { width: 100%; max-width: none; }
 .calendar-results .period-dates { align-items: start; flex-wrap: wrap; }
-.calendar-heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; justify-content: end; }
-.calendar-balance { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); padding: 8px 13px; border-radius: 11px; }
+.calendar-balance {
+  display: grid; justify-items: center; gap: 7px; margin-bottom: 15px; padding: 17px 12px 20px;
+  border: 1px solid var(--line); border-radius: 14px; text-align: center;
+  background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--accent-bg) 45%, var(--panel)), var(--panel) 72%);
+}
+.calendar-balance > span { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
 .calendar-balance svg { color: var(--accent); }
-.calendar-balance small, .calendar-balance strong { display: block; }
-.calendar-balance small { font-size: 11px; color: var(--muted); }
-.calendar-balance strong { font-variant-numeric: tabular-nums; font-size: 16px; }
+.calendar-balance strong { font-variant-numeric: tabular-nums; font-size: clamp(31px, 4.6vw, 54px); font-weight: 745; letter-spacing: -.045em; line-height: 1.04; overflow-wrap: anywhere; }
 .calendar-header { padding: 19px 22px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .calendar-header h2::first-letter, .day-drawer h2::first-letter { text-transform: uppercase; }
 .month-controls { display: flex; align-items: center; gap: 8px; }
@@ -213,7 +215,7 @@ button svg { flex: none; }
 .calendar-day.has-withdrawal { background: color-mix(in srgb, var(--gold-bg) 57%, var(--panel)); box-shadow: inset 0 2px color-mix(in srgb, var(--gold) 49%, transparent); }
 .calendar-day.drag-destination { background: var(--accent-bg); box-shadow: inset 0 0 0 2px var(--accent); }
 .day-top { display: flex; align-items: center; justify-content: space-between; gap: 1px; }
-.day-open { border: 0; background: transparent; border-radius: 7px; color: inherit; padding: 0; width: 100%; }
+.day-open { display: flex; flex: 1; border: 0; background: transparent; border-radius: 7px; color: inherit; padding: 0; min-width: 0; }
 .day-open:hover { background: var(--hover); }
 .calendar-trade {
   width: 100%; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 4px;
@@ -234,8 +236,8 @@ button svg { flex: none; }
 .trade-thumbnail img { width: 100%; height: 100%; object-fit: cover; min-width: 0; min-height: 0; }
 .day-number { min-width: 26px; min-height: 26px; display: grid; place-items: center; font-variant-numeric: tabular-nums; font-weight: 650; border-radius: 7px; }
 .calendar-day.is-today .day-number { color: var(--accent-ink); background: var(--accent); }
-.day-add { opacity: 0; color: var(--accent); margin-right: 2px; }
-.calendar-day:hover .day-add, .day-open:focus-visible .day-add { opacity: 1; }
+.day-add { width: 26px; min-height: 26px; margin: 0; color: var(--muted); flex: none; }
+.calendar-day:hover .day-add, .day-add:focus-visible { color: var(--accent); }
 .day-markers { display: flex; flex-direction: column; align-items: start; gap: 4px; max-width: 100%; margin-top: auto; }
 .day-total { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; width: 100%; }
 .day-total > span:first-child { font-size: 11px; font-weight: 670; color: var(--muted); }
@@ -279,6 +281,12 @@ button svg { flex: none; }
 .form-error { color: var(--negative); background: var(--negative-bg); border-radius: 8px; padding: 8px 11px; white-space: pre-line; font-size: 13px; }
 .main-pane > .form-error { margin-bottom: 16px; }
 .trade-dialog { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(820px, calc(100vw - 42px)); max-height: calc(100vh - 38px); }
+.trade-dialog.trade-dialog-invalid { border-color: color-mix(in srgb, var(--negative) 65%, var(--line)); }
+.trade-dialog .amount-input[aria-invalid="true"] { border-color: color-mix(in srgb, var(--negative) 68%, var(--line)); outline-color: var(--negative); }
+.trade-amount-issue { display: flex; gap: 7px; align-items: center; margin-top: 8px; color: var(--negative); font-size: 12px; }
+.trade-amount-issue svg { flex: none; }
+.trade-context { grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); }
+.trade-timing { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
 .trade-media { padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .trade-media .attachment-buttons { align-items: start; }
 .image-drop-zone {
@@ -383,7 +391,7 @@ button.entry-row:hover { background: var(--hover); }
 .chart-legend { color: var(--muted); font-size: 12px; padding-top: 4px; white-space: nowrap; }
 .balance-canvas { height: clamp(180px, 27vh, 320px); min-width: 0; margin-top: 17px; }
 .empty-chart { display: flex; align-items: center; gap: 8px; color: var(--muted); margin-top: 10px; }
-.periods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-top: 14px; }
+.periods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-top: 14px; }
 .period-panel header { align-items: center; }
 .period-panel select { width: auto; max-width: 58%; padding: 6px; font-size: 11px; }
 .period-dates { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -421,6 +429,31 @@ button.entry-row:hover { background: var(--hover); }
 .history-scroll td small { margin-inline-start: 6px; color: var(--muted); }
 .history-scroll td:nth-child(4), .history-scroll td:nth-child(5) { color: var(--result-ink); font-weight: 660; }
 .history-scroll tbody tr:hover { background: var(--surface); }
+.history-scroll tr.has-evidence > td { border-bottom: 0; padding-bottom: 3px; }
+.history-scroll .history-evidence > td { padding-block: 2px 10px; white-space: normal; }
+.trade-evidence { min-width: 0; }
+.day-trade-entry .trade-evidence { margin: 3px 0 7px 12px; }
+.evidence-toolbar { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.evidence-toggle {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border-radius: 7px;
+  padding: 3px 7px; border: 1px solid transparent; background: transparent; color: var(--accent); font-size: 12px; font-weight: 650;
+}
+.evidence-toggle:hover { background: var(--hover); }
+.evidence-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.evidence-body:not([hidden]) {
+  display: grid; gap: 9px; margin-top: 6px; padding: 10px;
+  border: 1px solid var(--line); border-radius: 9px; background: var(--surface);
+}
+.evidence-gallery { display: flex; flex-wrap: wrap; gap: 7px; }
+.evidence-image { padding: 0; border: 0; border-radius: 6px; background: transparent; }
+.evidence-image .trade-thumbnail { width: 98px; }
+.evidence-toolbar .evidence-image .trade-thumbnail { width: 64px; }
+.evidence-image:hover .trade-thumbnail { outline: 1px solid var(--accent); }
+.evidence-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.evidence-explanations { display: grid; gap: 6px; margin: 0; font-size: 12px; }
+.evidence-explanations > div { display: grid; grid-template-columns: 43px minmax(0, 1fr); }
+.evidence-explanations dt { color: var(--muted); }
+.evidence-explanations dd { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .settings-area { max-width: 950px; display: grid; gap: 13px; }
@@ -473,6 +506,7 @@ button.entry-row:hover { background: var(--hover); }
   .calendar-layout { grid-template-columns: minmax(0, 1fr); }
   .calendar-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .analytics-chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .periods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

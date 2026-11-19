@@ -1,0 +1,62 @@
+name: Compilar macOS Apple Silicon
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - name: Verificar etiqueta y arquitectura
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          test "$GITHUB_REF" = "refs/tags/v$version"
+          test "$(uname -m)" = arm64
+      - name: Instalar y comprobar
+        run: |
+          npm ci
+          npm run runtime
+          npm run check
+          npm test
+      - name: Crear el DMG
+        run: npm run make -- --arch=arm64
+      - name: Verificar el instalador
+        run: |
+          dmg="$(find out/make -type f -name '*.dmg' -print)"
+          test -f "$dmg"
+          hdiutil verify "$dmg"
+          mount="$(mktemp -d)"
+          trap 'hdiutil detach "$mount" >/dev/null 2>&1 || true; rmdir "$mount"' EXIT
+          hdiutil attach "$dmg" -readonly -nobrowse -noautoopen -mountpoint "$mount"
+          app="$(find "$mount" -type d -name '*.app' -prune -print)"
+          test -d "$app"
+          plist="$app/Contents/Info.plist"
+          executable="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")"
+          binary="$app/Contents/MacOS/$executable"
+          lipo -verify_arch arm64 "$binary"
+          codesign --verify --deep --strict "$app"
+          /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$plist"
+          ELECTRON_RUN_AS_NODE=1 "$binary" -e 'const assert = require("node:assert/strict"); assert.equal(process.arch, "arm64"); const { DatabaseSync } = require("node:sqlite"); const db = new DatabaseSync(":memory:"); assert.equal(db.prepare("SELECT 1 AS ok").get().ok, 1); db.close();'
+          mkdir -p dist-macos
+          cp "$dmg" dist-macos/Bitacora-Trading-macOS-arm64.dmg
+          cd dist-macos
+          shasum -a 256 Bitacora-Trading-macOS-arm64.dmg > SHA256SUMS-macOS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bitacora-macos-arm64
+          path: dist-macos/
+          if-no-files-found: error
+          retention-days: 7

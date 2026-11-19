@@ -17,6 +17,14 @@ module.exports = {
     extendInfo: {
       NSMicrophoneUsageDescription: 'Graba notas de voz que se guardan en tu diario de trading.',
     },
+    ...(process.platform === 'darwin' ? { osxSign: {
+      identity: '-',
+      identityValidation: false,
+      hardenedRuntime: false,
+      preAutoEntitlements: false,
+      preEmbedProvisioningProfile: false,
+      continueOnError: false,
+    } } : {}),
   },
   makers: [
     {

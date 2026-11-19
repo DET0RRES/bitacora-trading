@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Mic, Square, X } from 'lucide-react';
 import type { Attachment } from '../model.ts';
 import { microphoneError, openMicrophone, stopMicrophone, watchLevel } from './audio.ts';
-import { Alert, errorMessage } from './ui.tsx';
+import { Alert, errorMessage, Modal } from './ui.tsx';
 
 export function useAttachments(account: string, initial: Attachment[] = []) {
   const [items, setItems] = useState(initial);
@@ -158,8 +158,19 @@ export function Thumbnail({ account, attachment }: { account: string; attachment
   return <div className="trade-thumbnail" ref={ref} aria-hidden="true">{src ? <img src={src} alt="" draggable={false} /> : <Camera size={16} />}</div>;
 }
 
+export function ImageLightbox({ account, attachment, onClose }: {
+  account: string; attachment: Attachment; onClose: () => void;
+}) {
+  const { src, failed, setFailed } = useSource(account, attachment.id, true);
+  return <Modal title="Imagen de la operación" subtitle={attachment.name} variant="lightbox" onClose={onClose}>
+    {failed ? <div className="dialog-body"><Alert>No se pudo abrir la imagen.</Alert></div>
+      : src ? <img src={src} alt={attachment.name} onError={() => setFailed(true)} />
+        : <p className="dialog-body muted" role="status">Cargando imagen…</p>}
+  </Modal>;
+}
+
 export function Media({ attachment, account, onRemove, openImage }: {
-  attachment: Attachment; account: string; onRemove: () => void; openImage?: (src: string) => void;
+  attachment: Attachment; account: string; onRemove?: () => void; openImage?: (src: string) => void;
 }) {
   const { ref, src, failed, setFailed } = useSource(account, attachment.id, attachment.kind === 'audio');
   return <div className={`media-item ${attachment.kind}`} ref={ref}>
@@ -173,6 +184,6 @@ export function Media({ attachment, account, onRemove, openImage }: {
       {attachment.kind === 'audio' && src && <audio controls src={src} preload="metadata" onError={() => setFailed(true)} />}
       {failed && <small className="muted">{attachment.kind === 'audio' ? 'No se pudo reproducir el audio' : 'Vista previa no disponible'}</small>}
     </div>
-    <button type="button" className="icon-button" aria-label={`Quitar ${attachment.name}`} onClick={onRemove}><X size={15} /></button>
+    {onRemove && <button type="button" className="icon-button" aria-label={`Quitar ${attachment.name}`} onClick={onRemove}><X size={15} /></button>}
   </div>;
 }

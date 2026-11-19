@@ -1,7 +1,7 @@
-import { useId, useState, type DragEvent } from 'react';
-import { ChevronDown, ImagePlus, Plus, Trash2, X } from 'lucide-react';
+import { useId, useRef, useState, type DragEvent } from 'react';
+import { ChevronDown, CircleAlert, ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import {
-  calculatePlan, compareRiskReward, imageTypes, newTrade, orderTypes, type Account, type Catalog,
+  calculatePlan, compareRiskReward, decimal, imageTypes, newTrade, orderTypes, type Account, type Catalog,
   type Execution, type Settings, type Trade, type TradeFields,
 } from '../model.ts';
 import { Alert, errorMessage, Field, Modal, useAction } from './ui.tsx';
@@ -96,6 +96,9 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
   const [dropping, setDropping] = useState(false);
   const [lightbox, setLightbox] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [amountIssue, setAmountIssue] = useState('');
+  const amountField = useRef<HTMLInputElement>(null);
+  const amountMessage = useId();
   const action = useAction();
   const visible = (field: keyof typeof labels | 'prices' | 'checks' | 'date' | 'time' | 'notes' | 'images' | 'audio') => !settings.hidden.includes(field);
   const locked = action.busy || uploading || voice.busy;
@@ -138,20 +141,26 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
     if (!locked) void addImages(Array.from(event.dataTransfer.files));
   }
   async function submit() {
+    if (decimal(fields.amount) === null) {
+      setAmountIssue(fields.amount.trim() ? 'Introduce un importe válido, con hasta 8 decimales.' : 'Introduce el resultado neto para guardar la operación.');
+      amountField.current?.focus();
+      return;
+    }
     await action.run(async () => {
       await window.journal.saveTrade(account.id, fields, attachments.items.map(item => item.id), trade?.id);
       await attachments.settle();
       await onSaved();
     });
   }
-  return <Modal title={trade ? 'Editar operación' : 'Nueva operación'} subtitle={account.name} onClose={close} variant="trade-dialog" implicitDismiss={false}>
-    <form onSubmit={event => { event.preventDefault(); if (!locked) void submit(); }} onPaste={event => {
+  return <Modal title={trade ? 'Editar operación' : 'Nueva operación'} subtitle={account.name} onClose={close}
+    variant={`trade-dialog${amountIssue ? ' trade-dialog-invalid' : ''}`} implicitDismiss={false}>
+    <form noValidate onSubmit={event => { event.preventDefault(); if (!locked) void submit(); }} onPaste={event => {
       const images = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
       if (images.length && visible('images') && !locked) { event.preventDefault(); void addImages(images); }
     }}>
       <div className="dialog-body stack">
-        {(visible('audio') || visible('images')) && <section className="trade-media stack compact" aria-label="Imágenes y audio">
-          <div className="attachment-buttons">
+        {(visible('audio') || visible('images') || visible('notes')) && <section className="trade-media stack compact" aria-label="Imágenes, audio y notas">
+          {(visible('audio') || visible('images')) && <div className="attachment-buttons">
             {visible('images') && <button type="button" className={`image-drop-zone ${dropping ? 'is-dropping' : ''}`}
               disabled={locked} onClick={() => void chooseImages()}
               onDragOver={event => {
@@ -164,44 +173,40 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
             </button>}
             {visible('audio') && <RecorderControls voice={voice} disabled={action.busy || uploading}
               ready={attachments.items.some(item => item.id === voice.latest)} />}
-          </div>
+          </div>}
           {attachments.items.length > 0 && <div className="media-grid">{attachments.items
             .filter(item => visible(item.kind === 'image' ? 'images' : 'audio'))
             .map(item => <Media key={item.id} account={account.id} attachment={item} openImage={setLightbox}
               onRemove={() => attachments.remove(item.id)} />)}</div>}
           <Alert>{mediaError}</Alert>
+          {visible('notes') && <Field label="Notas de la operación"><textarea rows={2} value={fields.notes}
+            onChange={event => set('notes', event.target.value)} /></Field>}
         </section>}
-        <div className="form-grid trade-basics">
-          <Field label={`Resultado neto · ${account.currency}`}><input required inputMode="decimal" className="amount-input" autoFocus
-            value={fields.amount} placeholder="0,00" onChange={event => set('amount', event.target.value)} /></Field>
-          {visible('date') && <Field label="Fecha de cierre"><input type="date" value={fields.date} min="1900-01-01"
-            onChange={event => set('date', event.target.value || date)} /></Field>}
-          {visible('time') && <Field label="Hora de cierre"><input type="time" step={60} value={fields.time} onChange={event => set('time', event.target.value)} /></Field>}
+        <div className="trade-basics">
+          <Field label={`Resultado neto · ${account.currency}`}><input ref={amountField} required inputMode="decimal" className="amount-input" autoFocus
+            aria-invalid={Boolean(amountIssue)} aria-describedby={amountIssue ? amountMessage : undefined}
+            value={fields.amount} placeholder="0,00" onChange={event => {
+              const value = event.target.value;
+              set('amount', value);
+              if (amountIssue && decimal(value) !== null) setAmountIssue('');
+            }} /></Field>
+          {amountIssue && <p id={amountMessage} className="trade-amount-issue" role="alert"><CircleAlert size={16} />{amountIssue}</p>}
         </div>
-        <div className="form-grid">
-          {visible('date') && <Field label="Fecha de entrada"><input type="date" min="1900-01-01" value={fields.entryDate}
-            onChange={event => set('entryDate', event.target.value)} /></Field>}
-          {visible('time') && <Field label="Hora de entrada"><input type="time" step={60} value={fields.entryTime}
-            onChange={event => set('entryTime', event.target.value)} /></Field>}
-          <Field label="Tipo de orden"><select value={fields.orderType} onChange={event => set('orderType', event.target.value as TradeFields['orderType'])}>
-            <option value="">Sin especificar</option>{orderTypes.map(type => <option key={type}>{type}</option>)}
-          </select></Field>
-        </div>
-        {Object.keys(labels).some(key => visible(key as Catalog)) && <div className="form-grid">
+        {(visible('prices') || Object.keys(labels).some(key => visible(key as Catalog))) && <div className="form-grid trade-context">
           {(Object.keys(labels) as Catalog[]).filter(visible).map(key => <CatalogField key={key} catalog={key} label={labels[key]} value={fields[key]}
             options={settings.catalogs[key]} onChange={value => set(key, value)} />)}
+          {visible('prices') && <Field label="Dirección"><select value={fields.direction} data-tone={plan.direction === 'Compra' ? 'green' : plan.direction === 'Venta' ? 'red' : undefined}
+            onChange={event => set('direction', event.target.value as TradeFields['direction'])}>
+            <option value="">Automática{plan.direction && !fields.direction ? ` · ${plan.direction}` : ''}</option><option>Compra</option><option>Venta</option>
+          </select></Field>}
         </div>}
         {visible('prices') && <details className="form-section" open>
-          <summary>Precios, dirección y R:R <ChevronDown size={17} /></summary>
+          <summary>Precios y R:R <ChevronDown size={17} /></summary>
           <div className="form-grid">
             {(['entry', 'exit', 'target', 'stop'] as const).map(key => <Field key={key} label={{ entry: 'Precio de entrada', exit: 'Precio de salida', target: 'TP previsto', stop: 'SL previsto' }[key]}>
               <input inputMode="decimal" data-tone={key === 'target' ? 'green' : key === 'stop' ? 'red' : undefined}
                 value={fields[key]} onChange={event => set(key, event.target.value)} />
             </Field>)}
-            <Field label="Dirección"><select value={fields.direction} data-tone={plan.direction === 'Compra' ? 'green' : plan.direction === 'Venta' ? 'red' : undefined}
-              onChange={event => set('direction', event.target.value as TradeFields['direction'])}>
-              <option value="">Automática{plan.direction && !fields.direction ? ` · ${plan.direction}` : ''}</option><option>Compra</option><option>Venta</option>
-            </select></Field>
             <Field label="R:R" hint={plan.rr && !fields.rr ? `Automático: ${plan.rr}` : undefined}><input data-tone={ratioTone} placeholder={plan.rr || '1:2,5'} value={fields.rr}
               onChange={event => set('rr', event.target.value)} /></Field>
           </div>
@@ -212,8 +217,22 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
           <ExecutionField label="¿Colocaste bien el SL?" value={fields.slCorrect} onChange={value => set('slCorrect', value)} />
           <ExecutionField label="¿Ejecutaste bien la entrada?" value={fields.entryCorrect} onChange={value => set('entryCorrect', value)} />
         </details>}
-        {visible('notes') && <Field label="Notas de la operación"><textarea rows={3} value={fields.notes}
-          onChange={event => set('notes', event.target.value)} /></Field>}
+        <section className="trade-timing" aria-label="Tipo de orden y fechas">
+          <h3>Tipo de orden y fechas</h3>
+          <div className="form-grid">
+            <Field label="Tipo de orden"><select value={fields.orderType} onChange={event => set('orderType', event.target.value as TradeFields['orderType'])}>
+              <option value="">Sin especificar</option>{orderTypes.map(type => <option key={type}>{type}</option>)}
+            </select></Field>
+            {visible('date') && <Field label="Fecha de entrada"><input type="date" min="1900-01-01" value={fields.entryDate}
+              onChange={event => set('entryDate', event.target.value)} /></Field>}
+            {visible('time') && <Field label="Hora de entrada"><input type="time" step={60} value={fields.entryTime}
+              onChange={event => set('entryTime', event.target.value)} /></Field>}
+            {visible('date') && <Field label="Fecha de cierre"><input type="date" value={fields.date} min="1900-01-01"
+              onChange={event => set('date', event.target.value || date)} /></Field>}
+            {visible('time') && <Field label="Hora de cierre"><input type="time" step={60} value={fields.time}
+              onChange={event => set('time', event.target.value)} /></Field>}
+          </div>
+        </section>
         <Alert>{action.error}</Alert>
       </div>
       <footer className="dialog-footer">

@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 0.2.1
+
+- El botón **+** de cada casilla abre la operación en el centro con la fecha elegida. El saldo se muestra en grande sobre el calendario.
+- Panel de resultado de los últimos 3, 6 o 12 meses.
+- Notas, audio y galería ampliable en el historial y en el detalle del día.
+- Formulario reordenado con el resultado destacado, notas junto a los adjuntos y validación visual del importe.
+- Instalador DMG para macOS Apple Silicon.
+
 ## 0.2.0
 
 - Calendario con saldo, resultados semanal y mensual y miniaturas de las capturas.

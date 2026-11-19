@@ -3,11 +3,14 @@ import Chart from 'chart.js/auto';
 import { ArrowDownLeft, CalendarDays, ChartNoAxesCombined, Wallet } from 'lucide-react';
 import { AnalyticsDashboard } from './AnalyticsDashboard.tsx';
 import {
-  addDays, dailyTotals, dateKey, displayDate, formatAmount, periodRanges, units,
+  addDays, dailyTotals, dateKey, displayDate, formatAmount, monthStart, periodRanges, units,
   type Account, type Journal, type Settings,
 } from '../model.ts';
 
 const displayShort = (date: string) => displayDate(date, { day: 'numeric', month: 'short' });
+const longTitles: Record<Settings['multiMonthPeriod'], string> = {
+  quarter: 'Resultado trimestral', semester: 'Resultado semestral', year: 'Resultado anual',
+};
 
 function Balance({ points, currency, theme }: { points: { date: string; value: bigint; withdrawal: bigint }[]; currency: string; theme: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -64,18 +67,21 @@ function Balance({ points, currency, theme }: { points: { date: string; value: b
   return <div className="balance-canvas"><canvas ref={ref} role="img" aria-label="Evolución del saldo diario, con retiradas marcadas en dorado" /></div>;
 }
 
-function Period({ name, range, daily, currency, value, onChange, options, month, onMonth }: {
+function Period({ name, range, daily, currency, value, onChange, options, month, onMonth, byMonth = false }: {
   name: string; range: string[]; daily: ReturnType<typeof dailyTotals>; currency: string; value: string;
   onChange: (value: string) => void; options: [string, string][];
   month?: string; onMonth?: (value: string) => void;
+  byMonth?: boolean;
 }) {
-  const days = [];
+  const buckets = new Map<string, bigint>();
+  let net = 0n;
   for (let date = range[0]; date <= range[1]; date = addDays(date, 1)) {
     const pnl = daily.get(date)?.pnl ?? 0n;
-    days.push({ date, pnl });
+    const key = byMonth ? monthStart(date) : date;
+    buckets.set(key, (buckets.get(key) ?? 0n) + pnl);
+    net += pnl;
   }
-  const net = days.reduce((sum, day) => sum + day.pnl, 0n);
-  const max = Math.max(1, ...days.map(day => Math.abs(Number(day.pnl))));
+  const max = Math.max(1, ...Array.from(buckets.values(), pnl => Math.abs(Number(pnl))));
   return <section className="stat-panel period-panel">
     <header><h3>{name}</h3><select aria-label={name} value={value} onChange={event => onChange(event.target.value)}>
       {options.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -86,10 +92,11 @@ function Period({ name, range, daily, currency, value, onChange, options, month,
         min="1900-01" onChange={event => {
           if (/^\d{4}-\d{2}$/.test(event.target.value)) onMonth?.(event.target.value + '-01');
         }} />}
-    </div>
-    <div className="period-bars" role="img" aria-label={`Resultado diario de ${displayShort(range[0])} a ${displayShort(range[1])}`}>
-      {days.map(day => <div className="period-bar" key={day.date} title={`${displayShort(day.date)} · ${formatAmount(day.pnl, currency, true)}`}>
-        <span className={day.pnl < 0n ? 'bar negative-bar' : day.pnl ? 'bar positive-bar' : 'bar zero-bar'} style={{ height: day.pnl ? `${Math.max(7, Math.abs(Number(day.pnl)) / max * 50)}%` : '2px' }} />
+      </div>
+    <div className="period-bars" role="img" aria-label={`Resultado ${byMonth ? 'por mes' : 'por día'} de ${displayShort(range[0])} a ${displayShort(range[1])}`}>
+      {[...buckets].map(([date, pnl]) => <div className="period-bar" key={date}
+        title={`${byMonth ? displayDate(date, { month: 'long', year: 'numeric' }) : displayShort(date)} · ${formatAmount(pnl, currency, true)}`}>
+        <span className={pnl < 0n ? 'bar negative-bar' : pnl ? 'bar positive-bar' : 'bar zero-bar'} style={{ height: pnl ? `${Math.max(7, Math.abs(Number(pnl)) / max * 50)}%` : '2px' }} />
       </div>)}
     </div>
   </section>;
@@ -99,7 +106,7 @@ export function ResultPeriods({ daily, account, settings, month, setMonth, onSet
   daily: ReturnType<typeof dailyTotals>; account: Account; settings: Settings; month: string;
   setMonth: (month: string) => void; onSettings: (settings: Settings) => void;
 }) {
-  const { weekly, monthly } = periodRanges(settings, month);
+  const { weekly, monthly, long } = periodRanges(settings, month);
   return <>
     <Period name="Resultado semanal" range={weekly} daily={daily} currency={account.currency}
       value={settings.weekPeriod} onChange={value => onSettings({ ...settings, weekPeriod: value as Settings['weekPeriod'] })}
@@ -108,6 +115,9 @@ export function ResultPeriods({ daily, account, settings, month, setMonth, onSet
       month={month} onMonth={setMonth}
       value={settings.monthPeriod} onChange={value => onSettings({ ...settings, monthPeriod: value as Settings['monthPeriod'] })}
       options={ [['thirty', 'Últimos 30 días'], ['calendar', 'Mes del calendario']] } />
+    <Period name={longTitles[settings.multiMonthPeriod]} range={long} daily={daily} currency={account.currency} byMonth
+      value={settings.multiMonthPeriod} onChange={value => onSettings({ ...settings, multiMonthPeriod: value as Settings['multiMonthPeriod'] })}
+      options={ [['quarter', 'Últimos 3 meses'], ['semester', 'Últimos 6 meses'], ['year', 'Último año']] } />
   </>;
 }
 
