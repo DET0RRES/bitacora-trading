@@ -147,7 +147,7 @@ export function Statistics({ account, journal, settings, month, setMonth, theme,
       <div><h1>Estadísticas</h1><p>Evolución de la cuenta · {account.name}</p></div>
     </div>
     <div className="metrics">
-      <div className="metric"><Wallet size={18} /><span>Saldo registrado</span><strong>{formatAmount(initial + pnl - withdrawn, account.currency)}</strong></div>
+      <div className="metric"><Wallet size={18} /><span>Saldo actual</span><strong>{formatAmount(initial + pnl - withdrawn, account.currency)}</strong></div>
       <div className="metric"><ChartNoAxesCombined size={18} /><span>Resultado acumulado</span><strong className={pnl < 0n ? 'negative' : pnl ? 'positive' : ''}>{formatAmount(pnl, account.currency, true)}</strong></div>
       <div className="metric"><ArrowDownLeft size={18} /><span>Retiradas</span><strong>{formatAmount(withdrawn, account.currency)}</strong></div>
     </div>

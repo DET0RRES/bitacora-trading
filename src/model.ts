@@ -9,7 +9,7 @@ export const optionalFields: Record<OptionalField, string> = {
   date: 'Selector de fecha', time: 'Hora de cierre', symbol: 'Símbolo',
   confidence: 'Nivel de confianza', session: 'Sesión',
   prices: 'Precios, dirección y R:R', checks: 'Preguntas de ejecución',
-  notes: 'Notas de la operación', images: 'Imágenes', audio: 'Grabaciones',
+  notes: 'Comentarios de la operación', images: 'Imágenes', audio: 'Grabaciones',
 };
 
 export const multiMonthPeriods = { quarter: 3, semester: 6, year: 12 } as const;

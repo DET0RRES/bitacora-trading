@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type DragEvent } from 'react';
 import { ChevronDown, CircleAlert, ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import {
-  calculatePlan, compareRiskReward, decimal, imageTypes, newTrade, orderTypes, type Account, type Catalog,
+  calculatePlan, compareRiskReward, decimal, displayDate, imageTypes, newTrade, orderTypes, type Account, type Catalog,
   type Execution, type Settings, type Trade, type TradeFields,
 } from '../model.ts';
 import { Alert, errorMessage, Field, Modal, useAction } from './ui.tsx';
@@ -85,6 +85,9 @@ function ExecutionField({ label, value, onChange }: { label: string; value: Exec
   </div>;
 }
 
+const derivedPrices = ['exit', 'target', 'stop'] as const;
+const priceLabels = { entry: 'Precio de entrada', exit: 'Precio de salida', target: 'TP previsto', stop: 'SL previsto' };
+
 export function TradeEditor({ account, settings, date, trade, onClose, onSaved }: {
   account: Account; settings: Settings; date: string; trade?: Trade; onClose: () => void; onSaved: () => Promise<void>;
 }) {
@@ -97,6 +100,7 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
   const [lightbox, setLightbox] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [amountIssue, setAmountIssue] = useState('');
+  const editedPrices = useRef(new Set(derivedPrices.filter(key => trade?.[key])));
   const amountField = useRef<HTMLInputElement>(null);
   const amountMessage = useId();
   const action = useAction();
@@ -107,6 +111,20 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
   const ratioTone = comparison === 0 ? 'blue' : comparison === 1 ? 'green' : comparison === -1 ? 'red' : undefined;
   function set<K extends keyof TradeFields>(key: K, value: TradeFields[K]) {
     setFields(previous => ({ ...previous, [key]: value }));
+  }
+  function setPrice(key: keyof typeof priceLabels, value: string) {
+    if (key !== 'entry') {
+      editedPrices.current.add(key);
+      set(key, value);
+      return;
+    }
+    const auto = derivedPrices.filter(price => !editedPrices.current.has(price));
+    const seed = decimal(value) !== null ? value : '';
+    setFields(previous => {
+      const next = { ...previous, entry: value };
+      for (const price of auto) next[price] = seed;
+      return next;
+    });
   }
   function close() {
     if (locked) return;
@@ -152,14 +170,15 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
       await onSaved();
     });
   }
-  return <Modal title={trade ? 'Editar operación' : 'Nueva operación'} subtitle={account.name} onClose={close}
+  const subtitle = `${account.name} · ${displayDate(fields.date, { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  return <Modal title={trade ? 'Editar operación' : 'Nueva operación'} subtitle={subtitle} onClose={close}
     variant={`trade-dialog${amountIssue ? ' trade-dialog-invalid' : ''}`} implicitDismiss={false}>
     <form noValidate onSubmit={event => { event.preventDefault(); if (!locked) void submit(); }} onPaste={event => {
       const images = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
       if (images.length && visible('images') && !locked) { event.preventDefault(); void addImages(images); }
     }}>
       <div className="dialog-body stack">
-        {(visible('audio') || visible('images') || visible('notes')) && <section className="trade-media stack compact" aria-label="Imágenes, audio y notas">
+        {(visible('audio') || visible('images') || visible('notes')) && <section className="trade-media stack compact" aria-label="Imágenes, audio y comentarios">
           {(visible('audio') || visible('images')) && <div className="attachment-buttons">
             {visible('images') && <button type="button" className={`image-drop-zone ${dropping ? 'is-dropping' : ''}`}
               disabled={locked} onClick={() => void chooseImages()}
@@ -179,7 +198,7 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
             .map(item => <Media key={item.id} account={account.id} attachment={item} openImage={setLightbox}
               onRemove={() => attachments.remove(item.id)} />)}</div>}
           <Alert>{mediaError}</Alert>
-          {visible('notes') && <Field label="Notas de la operación"><textarea rows={2} value={fields.notes}
+          {visible('notes') && <Field label="Comentarios de la operación"><textarea rows={2} value={fields.notes}
             onChange={event => set('notes', event.target.value)} /></Field>}
         </section>}
         <div className="trade-basics">
@@ -203,9 +222,9 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
         {visible('prices') && <details className="form-section" open>
           <summary>Precios y R:R <ChevronDown size={17} /></summary>
           <div className="form-grid">
-            {(['entry', 'exit', 'target', 'stop'] as const).map(key => <Field key={key} label={{ entry: 'Precio de entrada', exit: 'Precio de salida', target: 'TP previsto', stop: 'SL previsto' }[key]}>
+            {(['entry', ...derivedPrices] as const).map(key => <Field key={key} label={priceLabels[key]}>
               <input inputMode="decimal" data-tone={key === 'target' ? 'green' : key === 'stop' ? 'red' : undefined}
-                value={fields[key]} onChange={event => set(key, event.target.value)} />
+                value={fields[key]} onChange={event => setPrice(key, event.target.value)} />
             </Field>)}
             <Field label="R:R" hint={plan.rr && !fields.rr ? `Automático: ${plan.rr}` : undefined}><input data-tone={ratioTone} placeholder={plan.rr || '1:2,5'} value={fields.rr}
               onChange={event => set('rr', event.target.value)} /></Field>
@@ -217,8 +236,8 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
           <ExecutionField label="¿Colocaste bien el SL?" value={fields.slCorrect} onChange={value => set('slCorrect', value)} />
           <ExecutionField label="¿Ejecutaste bien la entrada?" value={fields.entryCorrect} onChange={value => set('entryCorrect', value)} />
         </details>}
-        <section className="trade-timing" aria-label="Tipo de orden y fechas">
-          <h3>Tipo de orden y fechas</h3>
+        <details className="form-section trade-timing" open={Boolean(trade && (trade.orderType || trade.entryDate || trade.entryTime || trade.time))}>
+          <summary>Tipo de orden y fechas <ChevronDown size={17} /></summary>
           <div className="form-grid">
             <Field label="Tipo de orden"><select value={fields.orderType} onChange={event => set('orderType', event.target.value as TradeFields['orderType'])}>
               <option value="">Sin especificar</option>{orderTypes.map(type => <option key={type}>{type}</option>)}
@@ -232,7 +251,7 @@ export function TradeEditor({ account, settings, date, trade, onClose, onSaved }
             {visible('time') && <Field label="Hora de cierre"><input type="time" step={60} value={fields.time}
               onChange={event => set('time', event.target.value)} /></Field>}
           </div>
-        </section>
+        </details>
         <Alert>{action.error}</Alert>
       </div>
       <footer className="dialog-footer">

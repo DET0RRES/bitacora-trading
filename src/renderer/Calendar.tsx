@@ -39,26 +39,26 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
   const labels = new Map(journal.days.map(day => [day.date, day.override]));
   const dateTitle = displayDate(month, { month: 'long', year: 'numeric' });
   return <>
-    <div className="page-heading">
+    <div className="page-heading calendar-heading">
       <div><h1>Calendario</h1><p>Diario de operaciones · {account.name}</p></div>
+      <section className="calendar-balance" aria-label="Saldo de la cuenta">
+        <span><Wallet size={15} />Saldo actual</span>
+        <strong>{formatAmount(accountBalance(account, journal), account.currency)}</strong>
+      </section>
       <button className="primary" onClick={() => addTrade(today)}><Plus size={18} /> Nueva operación</button>
     </div>
-    <section className="calendar-balance" aria-label="Saldo de la cuenta">
-      <span><Wallet size={16} />Saldo registrado</span>
-      <strong>{formatAmount(accountBalance(account, journal), account.currency)}</strong>
-    </section>
     <Alert>{moving.error}</Alert>
     <div className="calendar-layout">
     <section className="calendar-panel">
       <header className="calendar-header">
-        <h2>{dateTitle}</h2>
         <div className="month-controls">
-          <button className="secondary small" onClick={() => setMonth(today)}>Hoy</button>
+          <h2>{dateTitle}</h2>
           <div className="arrow-group">
             <button className="icon-button" aria-label="Mes anterior" onClick={() => setMonth(moveMonth(month, -1))}><ChevronLeft size={20} /></button>
             <button className="icon-button" aria-label="Mes siguiente" onClick={() => setMonth(moveMonth(month, 1))}><ChevronRight size={20} /></button>
           </div>
         </div>
+        <button className="secondary small" onClick={() => setMonth(today)}>Hoy</button>
       </header>
       <div className="calendar-grid" style={{
         gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
@@ -72,9 +72,7 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
           const amount = total ? formatAmount(total.pnl, account.currency, true) : '';
           const descriptor = displayDate(date, { day: 'numeric', month: 'long', year: 'numeric' });
           return <article key={date} className={`calendar-day ${date.slice(0,7) !== month.slice(0,7) ? 'outside' : ''} ${date === today ? 'is-today' : ''} ${withdrawal ? 'has-withdrawal' : outcome ? 'has-' + outcome.toLowerCase() : ''}${destination === date ? ' drag-destination' : ''}`}
-            data-date={date} onClick={event => {
-              if (!(event.target instanceof Element) || !event.target.closest('button')) openDay(date);
-            }} onDragOver={event => {
+            data-date={date} onDragOver={event => {
               if (!dragged || dragged.date === date || !event.dataTransfer.types.includes(tradeDragType)) return;
               event.preventDefault();
               event.dataTransfer.dropEffect = 'move';
@@ -94,13 +92,13 @@ export function Calendar({ account, journal, settings, month, setMonth, openDay,
               });
             }}>
             <div className="day-top">
-              <button type="button" className="day-open" onClick={() => openDay(date)}
-                aria-label={[descriptor, outcome ? `Total ${outcome} · ${amount}` : '', withdrawal ? 'Retirada' : ''].filter(Boolean).join(', ')}
+              <button type="button" className="day-create" onClick={() => addTrade(date)}
+                aria-label={[`Nueva operación el ${descriptor}`, outcome ? `Total ${outcome} · ${amount}` : '', withdrawal ? 'Retirada' : ''].filter(Boolean).join(', ')}
                 aria-current={date === today ? 'date' : undefined}>
                 <span className="day-number">{Number(date.slice(-2))}</span>
               </button>
-              <button type="button" className="day-add icon-button" aria-label={`Añadir operación el ${descriptor}`} onClick={() => addTrade(date)}>
-                <Plus size={15} />
+              <button type="button" className="day-details icon-button" aria-label={`Detalle del ${descriptor}`} title="Detalle del día" onClick={() => openDay(date)}>
+                <NotebookPen size={15} />
               </button>
             </div>
             {(tradesByDay.get(date) ?? []).map(trade => {
@@ -176,7 +174,7 @@ function WithdrawalEditor({ account, date, item, onClose, refresh }: {
 }
 
 export function DayPanel({ account, journal, date, microphone, onClose, editTrade, refresh }: {
-  account: Account; journal: Journal; date: string; microphone: string; onClose: () => void; editTrade: (trade?: Trade) => void; refresh: () => Promise<void>;
+  account: Account; journal: Journal; date: string; microphone: string; onClose: () => void; editTrade: (trade: Trade) => void; refresh: () => Promise<void>;
 }) {
   const trades = journal.trades.filter(trade => trade.date === date);
   const withdrawals = journal.withdrawals.filter(withdrawal => withdrawal.date === date);
@@ -204,7 +202,6 @@ export function DayPanel({ account, journal, date, microphone, onClose, editTrad
         <div>{trades.length > 0 ? <><strong className={pnl < 0n ? 'negative' : pnl ? 'positive' : ''}>{formatAmount(pnl, account.currency, true)}</strong><Status kind={outcome} /></> : <strong>—</strong>}</div>
       </section>
       <div className="day-actions">
-        <button className="primary" disabled={voice.busy} onClick={() => editTrade()}><Plus size={16} /> Añadir operación</button>
         <button className="secondary" disabled={voice.busy} onClick={() => setEditingWithdrawal('new')}><ArrowDownLeft size={17} /> Registrar retirada</button>
       </div>
       <section className="stack compact">

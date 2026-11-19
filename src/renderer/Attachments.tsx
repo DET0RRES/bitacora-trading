@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Camera, Mic, Square, X } from 'lucide-react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Camera, Mic, Pause, Play, Square, X } from 'lucide-react';
 import type { Attachment } from '../model.ts';
 import { microphoneError, openMicrophone, stopMicrophone, watchLevel } from './audio.ts';
 import { Alert, errorMessage, Modal } from './ui.tsx';
@@ -169,6 +169,73 @@ export function ImageLightbox({ account, attachment, onClose }: {
   </Modal>;
 }
 
+function audioTime(seconds: number) {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+function AudioWavePlayer({ src, waveform, onError }: { src: string; waveform?: number[]; onError: () => void }) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const [duration, setDuration] = useState(0);
+  const [time, setTime] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const position = duration ? Math.min(time / duration, 1) : 0;
+  const samples = waveform?.length ? waveform : [6];
+  function readDuration(element: HTMLAudioElement) {
+    const end = Number.isFinite(element.duration) ? element.duration : element.seekable.length ? element.seekable.end(element.seekable.length - 1) : 0;
+    if (Number.isFinite(end) && end > 0) setDuration(end);
+  }
+  function toggle() {
+    const element = audio.current;
+    if (!element) return;
+    if (!element.paused) element.pause();
+    else void element.play().catch(error => { if (error.name !== 'AbortError') onError(); });
+  }
+  function seek(next: number) {
+    if (!audio.current || !duration) return;
+    audio.current.currentTime = next;
+    setTime(next);
+  }
+  function seekAt(event: PointerEvent<HTMLInputElement>) {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const fraction = width ? (event.clientX - left) / width : 0;
+    seek(Math.max(0, Math.min(fraction, 1)) * duration);
+  }
+  return <div className="audio-player">
+    <audio ref={audio} src={src} preload="metadata" onError={onError}
+      onLoadedMetadata={event => readDuration(event.currentTarget)} onDurationChange={event => readDuration(event.currentTarget)}
+      onProgress={event => { if (!duration) readDuration(event.currentTarget); }}
+      onTimeUpdate={event => setTime(event.currentTarget.currentTime)} onSeeked={event => setTime(event.currentTarget.currentTime)}
+      onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+    <button type="button" className="audio-play secondary" aria-label={playing ? 'Pausar audio' : 'Reproducir audio'} onClick={toggle}>
+      {playing ? <Pause size={16} /> : <Play size={16} />}
+    </button>
+    <div className="audio-timeline">
+      <div className="audio-wave" aria-hidden="true">
+        {samples.map((sample, index) => <i key={index} data-played={(index + 0.5) / samples.length <= position}
+          style={{ height: `${Math.max(6, sample)}%` }} />)}
+      </div>
+      <input className="audio-seek" type="range" aria-label="Posición del audio" aria-valuetext={`${audioTime(time)} de ${audioTime(duration)}`}
+        min={0} max={duration || 1} step="any" value={Math.min(time, duration)} disabled={!duration}
+        onChange={event => seek(event.currentTarget.valueAsNumber)}
+        onPointerDown={event => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          event.currentTarget.focus({ preventScroll: true });
+          event.currentTarget.setPointerCapture(event.pointerId);
+          seekAt(event);
+        }}
+        onPointerMove={event => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) seekAt(event);
+        }}
+        onPointerUp={event => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) seekAt(event);
+        }} />
+    </div>
+    <span className="audio-time" aria-hidden="true">{audioTime(time)} / {duration ? audioTime(duration) : '—'}</span>
+  </div>;
+}
+
 export function Media({ attachment, account, onRemove, openImage }: {
   attachment: Attachment; account: string; onRemove?: () => void; openImage?: (src: string) => void;
 }) {
@@ -178,10 +245,7 @@ export function Media({ attachment, account, onRemove, openImage }: {
       {src && !failed ? <img src={src} alt={attachment.name} onError={() => setFailed(true)} /> : <Camera size={22} />}
     </button>}
     <div className="media-info"><span title={attachment.name}>{attachment.name}</span>
-      {attachment.waveform && <div className="audio-wave" role="img" aria-label="Forma de onda del nivel de sonido">
-        {attachment.waveform.map((sample, position) => <i key={position} style={{ height: `${Math.max(6, sample)}%` }} />)}
-      </div>}
-      {attachment.kind === 'audio' && src && <audio controls src={src} preload="metadata" onError={() => setFailed(true)} />}
+      {attachment.kind === 'audio' && src && !failed && <AudioWavePlayer key={src} src={src} waveform={attachment.waveform} onError={() => setFailed(true)} />}
       {failed && <small className="muted">{attachment.kind === 'audio' ? 'No se pudo reproducir el audio' : 'Vista previa no disponible'}</small>}
     </div>
     {onRemove && <button type="button" className="icon-button" aria-label={`Quitar ${attachment.name}`} onClick={onRemove}><X size={15} /></button>}

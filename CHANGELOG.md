@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.2.2
+
+- El saldo actual queda en el centro de la cabecera. Las flechas de navegación acompañan al mes y cada casilla abre una nueva operación con esa fecha.
+- Rendimiento de operaciones en dos filas de cinco tarjetas, con una cuadrícula de dos columnas cuando hay menos espacio.
+- El tipo de orden y las fechas se despliegan solo cuando se necesitan. La entrada rellena los precios de salida, TP y SL que todavía se pueden ajustar.
+- Forma de onda interactiva para avanzar y retroceder en las grabaciones. El historial y el detalle del día usan **Ver más** para desplegar el contenido.
+
 ## 0.2.1
 
 - El botón **+** de cada casilla abre la operación en el centro con la fecha elegida. El saldo se muestra en grande sobre el calendario.

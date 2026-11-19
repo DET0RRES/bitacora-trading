@@ -33,7 +33,7 @@ export function TradeEvidence({ account, trade, preview = false }: {
     <div className="evidence-toolbar">
       {preview && !expanded && images[0] && imageButton(images[0])}
       <button type="button" className="evidence-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(current => !current)}>
-        <ChevronDown size={16} /> {expanded ? 'Ocultar notas y adjuntos' : 'Ver notas y adjuntos'}
+        {expanded ? 'Ver menos' : 'Ver más'} <ChevronDown size={15} />
       </button>
     </div>
     <div id={id} className="evidence-body" hidden={!expanded}>

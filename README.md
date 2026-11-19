@@ -13,9 +13,9 @@ Diario de trading de escritorio para registrar operaciones, revisar su ejecució
 
 1. Abre `Bitacora-Trading-Setup.exe` para probar la versión empaquetada.
 2. Crea un perfil local con un PIN o contraseña y luego una cuenta de trading con nombre, capital y moneda.
-3. En **Calendario**, pulsa **+** en una fecha para abrir el formulario de operación. Pulsa el número del día para ver sus operaciones, añadir una nota o registrar una retirada. Pulsa **Guardar cambios del día** para conservar la nota. Cada operación muestra su primera captura y se puede arrastrar a otra fecha.
+3. En **Calendario**, pulsa cualquier casilla para abrir una nueva operación con esa fecha. El icono de cuaderno abre el detalle, donde puedes escribir una nota o registrar una retirada. Pulsa **Guardar cambios del día** para conservar la nota. Cada operación muestra su primera captura y se puede arrastrar a otra fecha.
 4. En **Ajustes → Micrófono**, detecta las entradas, elige el dispositivo y comprueba el nivel. En el formulario, puedes seleccionar, arrastrar o pegar imágenes. Graba, detén y guarda para conservar el audio y su gráfica de nivel.
-5. Usa **Historial** para revisar las operaciones por fecha de cierre, importe y porcentaje sobre capital inicial. En el historial y en el detalle del día, **Ver notas y adjuntos** abre las imágenes, el audio y las explicaciones de una operación. Usa **Estadísticas** para ver riesgo, rendimiento, sesiones, tipos de órdenes y actividad por hora.
+5. Usa **Historial** para revisar las operaciones por fecha de cierre, importe y porcentaje sobre capital inicial. En el historial y el detalle del día, **Ver más** despliega las imágenes, el audio y los comentarios de una operación. Pulsa o arrastra sobre la forma de onda para cambiar la posición del audio. Usa **Estadísticas** para ver riesgo, rendimiento, sesiones, tipos de órdenes y actividad por hora.
 
 La versión de prueba de Windows se distribuye sin firma digital. Los perfiles se abren con PIN o contraseña. La base de datos y las copias de seguridad se guardan como archivos locales sin cifrado.
 

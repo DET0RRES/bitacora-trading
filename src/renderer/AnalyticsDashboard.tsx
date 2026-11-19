@@ -23,9 +23,11 @@ function Plot({ label, theme, build, variant = '' }: {
   return <div className={`analytics-plot ${variant}`}><canvas ref={ref} role="img" aria-label={label} /></div>;
 }
 
-function NumberGrid({ items }: { items: { label: string; value: string; hint?: string; tone?: string }[] }) {
-  return <dl className="analytics-metrics">{items.map(item => <div key={item.label} className="analytics-metric">
-    <dt>{item.label}</dt><dd className={item.tone}>{item.value}</dd>{item.hint && <small>{item.hint}</small>}
+function NumberGrid({ items, className = '' }: {
+  items: { label: string; value: string; hint?: string; tone?: string }[]; className?: string;
+}) {
+  return <dl className={`analytics-metrics ${className}`}>{items.map(item => <div key={item.label} className="analytics-metric">
+    <dt>{item.label}</dt><dd className={item.tone} data-long={item.value.length > 16 || undefined}>{item.value}</dd>{item.hint && <small>{item.hint}</small>}
   </div>)}</dl>;
 }
 
@@ -93,7 +95,7 @@ export function AnalyticsDashboard({ account, journal, theme }: { account: Accou
     </section>
     <section className="stat-panel analytics-panel">
       <header><h2><Crosshair size={20} /> Rendimiento de operaciones</h2></header>
-      <NumberGrid items={[
+      <NumberGrid className="performance-metrics" items={[
         { label: 'Tasa de éxito', value: pct(data.winRate), hint: 'Operaciones positivas / total' },
         { label: 'Factor de beneficio', value: countText(data.profitFactor) },
         { label: 'Esperanza por operación', value: money(data.expectancy, true) },
