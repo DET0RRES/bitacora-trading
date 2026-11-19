@@ -1,0 +1,10 @@
+node_modules/
+.webpack/
+out/
+*.log
+*.bitacora
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*

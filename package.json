@@ -1,0 +1,42 @@
+{
+  "name": "bitacora-trading",
+  "productName": "Bitácora Trading",
+  "version": "0.2.0",
+  "description": "Diario de trading personal para Windows y macOS",
+  "author": "Bitácora Trading",
+  "private": true,
+  "type": "module",
+  "main": ".webpack/main/index.cjs",
+  "scripts": {
+    "start": "electron-forge start",
+    "runtime": "install-electron",
+    "check": "tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "make": "electron-forge make"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "chart.js": "^4.6.1",
+    "electron-squirrel-startup": "^1.0.1",
+    "lucide-react": "^1.76.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@electron-forge/cli": "8.0.1",
+    "@electron-forge/maker-dmg": "8.0.1",
+    "@electron-forge/maker-squirrel": "8.0.1",
+    "@electron-forge/plugin-webpack": "8.0.1",
+    "@types/electron-squirrel-startup": "^1.0.2",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "css-loader": "^7.1.2",
+    "electron": "45.4.1",
+    "style-loader": "^4.0.0",
+    "ts-loader": "^9.5.2",
+    "typescript": "~5.9.3"
+  }
+}
