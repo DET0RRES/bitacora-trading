@@ -52,7 +52,7 @@ npm run make -- --arch=x64
 npm run make -- --arch=arm64
 ```
 
-Los instaladores se guardan en `out/make`. Para compilar el DMG en GitHub, ejecuta **Compilar macOS Apple Silicon** desde Actions sobre la etiqueta de la versión. El flujo verifica el DMG, la arquitectura, la firma del paquete y el funcionamiento de SQLite.
+Los instaladores se guardan en `out/make`. Para compilar el DMG en GitHub, abre **Compilar macOS Apple Silicon** en Actions, selecciona la rama `main` e indica la etiqueta de la versión, como `v0.2.1`, en `release_tag`. El flujo compila el código de esa etiqueta y verifica el DMG, la arquitectura, la firma del paquete y el funcionamiento de SQLite.
 
 El código se mantiene en `main`. Cada versión nueva lleva una etiqueta `vX.Y.Z`, una entrada en el historial de cambios y una publicación en GitHub Releases con los instaladores verificados. Las publicaciones históricas de las versiones 0.1.0 y 0.1.1 conservan sus instaladores originales; los ZIP de código de esas etiquetas contienen las fichas de archivo.
 
